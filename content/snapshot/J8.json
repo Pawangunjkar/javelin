@@ -1,0 +1,143 @@
+[
+  {
+    "id": "J8-004",
+    "topicId": "J8",
+    "slug": "streams-api-how-does-a-pipeline-source-intermediate-terminal-execute-lazily",
+    "originalText": "Streams API: how does a pipeline (source, intermediate, terminal) execute lazily?",
+    "question": "How does a Java Streams pipeline (source, intermediate, terminal) execute lazily per element?",
+    "correctionNote": null,
+    "aliases": ["java stream lazy evaluation", "intermediate vs terminal operations", "vertical stream execution"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U33"],
+    "shortAnswer": {
+      "oneLiner": "Streams build a lazy pipeline of Sink stages and execute vertically one element at a time only when a terminal operation runs.",
+      "answer": "A Java Stream pipeline consists of a source (like List.stream()), zero or more intermediate operations (filter, map, limit), and one terminal operation (collect, findFirst, forEach). Intermediate operations are completely lazy—they simply wrap a Sink chain describing the stages without touching any elements. Execution starts only when the terminal operation runs, and crucially, elements flow vertically one by one through all stateless stages rather than creating intermediate collections after each step. This enables short-circuiting: findFirst() or limit(1) stops pulling elements as soon as the first match finishes the pipeline. Once consumed by a terminal operation, a Stream cannot be reused.",
+      "keyPoints": [
+        "Three parts: Source -> Intermediate (lazy) -> Terminal (eager)",
+        "Vertical per-element execution (no intermediate Lists allocated)",
+        "Short-circuiting (findFirst, anyMatch, limit)",
+        "Stateful ops (sorted, distinct) act as barriers",
+        "Single-use only (IllegalStateException on reuse)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Vertical Lazy Evaluation Beats Eager Stage-by-Stage Loops",
+          "markdown": "Processing stage-by-stage (filtering an entire million-element list into a temp list, then mapping into a second temp list) wastes heap allocations and touches elements past `findFirst()`. Java Streams fuse stateless stages into a single-pass `Sink` pipeline."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Per-Element Pipeline Execution",
+          "markdown": "Trace one element flowing vertically through `filter -> map -> findFirst`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Build lazy stage chain", "detail": "stream().filter().map() only records stage metadata; zero elements are evaluated yet." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Terminal operation triggers pull", "detail": "findFirst() pulls element #1 from the Spliterator into the Sink chain." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Element #1 filtered out", "detail": "filter() rejects element #1, so map() never even runs for it." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Element #2 passes & short-circuits", "detail": "Element #2 passes filter() -> map() -> findFirst() accepts it and signals cancellation so remaining elements are never touched." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Animate the vertical per-element stream flow to watch short-circuiting skip elements 3..N.",
+          "diagramIds": ["stream-lazy-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Lazy Evaluation Proof",
+          "markdown": "Printing inside `filter` and `map` proves vertical per-element execution and short-circuiting:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Stateful Barriers in Production",
+          "markdown": "Stateless operations (`filter`, `map`, `flatMap`) stream vertically in O(1) auxiliary space. Stateful intermediate operations (`sorted()`, `distinct()`) must buffer elements before passing downstream—which defeats short-circuiting on infinite streams."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Forgetting a terminal operation does zero work; reusing a consumed stream throws `IllegalStateException`."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Stream API additions since Java 8:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Assembly line vs batch warehouse.** Instead of painting 1,000 cars then bolting 1,000 wheels, Streams push **one car vertically** down the line and stop as soon as `findFirst()` gets 1 finished car."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Java 21 Stream package docs:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "stream-lazy-demo",
+        "title": "Vertical Lazy Stream Pipeline & Short-Circuiting (Java 21)",
+        "language": "java",
+        "filename": "StreamLazyDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.List;\n\npublic class StreamLazyDemo {\n    public static void main(String[] args) {\n        var result = List.of(\"a\", \"java\", \"spring\", \"boot\")\n            .stream()\n            .filter(s -> { System.out.println(\"filter: \" + s); return s.length() > 3; })\n            .map(s -> { System.out.println(\"map:    \" + s); return s.toUpperCase(); })\n            .findFirst();\n        System.out.println(\"Result: \" + result.orElseThrow());\n    }\n}",
+        "expectedOutput": "filter: a\nfilter: java\nmap:    java\nResult: JAVA"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Reusing a Stream variable after collect() or count()",
+        "explanation": "Streams are single-use pipelines, not data structures. A second terminal call throws IllegalStateException: stream has already been operated upon or closed."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8", "note": "Streams API introduced." },
+      { "ecosystem": "Java 16 / 21+", "note": "Stream.toList() added in Java 16 (returns unmodifiable list); Gatherers previewed in 22 / finalized in 24 (JEP 485) for custom intermediate ops." }
+    ],
+    "followUps": [
+      { "question": "Why wasn't 'spring' or 'boot' even printed in the demo?", "answer": "Because findFirst() is a short-circuiting terminal operation: once \"java\" completed filter + map, the pipeline terminated immediately." },
+      { "question": "What is the difference between Collection.stream().toList() and Collectors.toList()?", "answer": "Stream.toList() (Java 16+) returns an unmodifiable list (rejecting mutations), whereas Collectors.toList() returns a mutable ArrayList (though spec makes no mutability guarantee)." },
+      { "question": "When do streams NOT short-circuit?", "answer": "When a stateful barrier like sorted() sits upstream of findFirst(), all elements must be consumed and sorted before the first element can be emitted." }
+    ],
+    "references": [
+      { "title": "Java 21 java.util.stream Package Summary", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "stream-lazy-flow",
+        "kind": "flow",
+        "title": "Lazy vertical Stream execution (per-element)",
+        "direction": "LR",
+        "nodes": [
+          { "id": "src", "label": "Source List", "sublabel": "[\"a\", \"java\", \"spring\"]", "shape": "doc", "tone": "neutral" },
+          { "id": "flt", "label": "filter(len > 3)", "sublabel": "intermediate (lazy)", "shape": "diamond", "tone": "compute" },
+          { "id": "map", "label": "map(toUpper)", "sublabel": "intermediate (lazy)", "shape": "rounded", "tone": "memory" },
+          { "id": "term", "label": "findFirst()", "sublabel": "terminal short-circuit", "shape": "rounded", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "src", "to": "flt", "label": "pull 1 item" },
+          { "id": "e2", "from": "flt", "to": "map", "label": "if true" },
+          { "id": "e3", "from": "map", "to": "term", "label": "JAVA" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Lazy wiring only", "narration": "filter() and map() register Sink stages without reading any element.", "highlight": ["flt", "map"] },
+          { "id": "s2", "title": "Pull element \"a\"", "narration": "findFirst() starts execution; \"a\" fails filter(len > 3) and never enters map().", "highlight": ["src", "flt", "e1"] },
+          { "id": "s3", "title": "Element \"java\" passes & maps", "narration": "\"java\" passes filter() and flows vertically into map(toUpper) -> \"JAVA\".", "highlight": ["flt", "map", "e2"] },
+          { "id": "s4", "title": "Short-circuit stop", "narration": "findFirst() receives \"JAVA\" and halts—\"spring\" is never pulled from the source.", "highlight": ["map", "term", "e3"] }
+        ]
+      }
+    ]
+  }
+]

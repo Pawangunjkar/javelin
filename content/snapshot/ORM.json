@@ -1,0 +1,106 @@
+[
+  {
+    "id": "ORM-003",
+    "topicId": "ORM",
+    "slug": "what-are-the-jpa-hibernate-entity-lifecycle-states-and-what-moves-an-entity-between-them",
+    "originalText": "What are the JPA/Hibernate entity lifecycle states, and what moves an entity between them?",
+    "question": "What are the four JPA/Hibernate entity lifecycle states, and which EntityManager operations transition between them?",
+    "correctionNote": "EJB 2 used the term 'entity bean'. Modern Jakarta Persistence (JPA) and Hibernate use plain 'entities' with four lifecycle states: Transient, Managed, Detached, and Removed.",
+    "aliases": ["jpa entity lifecycle", "hibernate entity states", "transient managed detached removed"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U22", "U57"],
+    "shortAnswer": {
+      "oneLiner": "A JPA entity moves across Transient (new), Managed (tracked in Persistence Context), Detached (context closed), and Removed (scheduled for DELETE).",
+      "answer": "Every JPA entity exists in one of four lifecycle states. A newly instantiated Java object via new Order() is Transient (new)—not tied to any database row or persistence context. Calling entityManager.persist() moves it to Managed (persistent), or loading it via find() returns an already-Managed entity. While Managed, Hibernate stores it in the Session first-level cache, tracks changes via dirty checking, and flushes SQL automatically on commit. When the transaction ends or detach()/clear()/close() is called, the entity becomes Detached—changes are no longer tracked unless re-attached via merge(), which copies state onto a Managed instance and returns it. Calling remove() transitions a Managed entity to Removed, scheduling a DELETE on flush.",
+      "keyPoints": [
+        "Four states: Transient, Managed, Detached, Removed",
+        "persist() / find() -> Managed (first-level cache + dirty checking)",
+        "close() / clear() / detach() -> Detached",
+        "merge(detached) copies state to a Managed instance and returns it",
+        "remove() -> Removed (DELETE executed at flush/commit)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why the Persistence Context Tracks Lifecycle States", "markdown": "Tracking entity states lets Hibernate batch SQL writes, avoid redundant `SELECT`s within a transaction (first-level cache), and detect field edits automatically without explicit `update()` calls (dirty checking)." },
+        {
+          "key": "howItWorks",
+          "title": "State Transitions in EntityManager",
+          "markdown": "Follow the transitions across the four JPA states:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Instantiate -> Transient", "detail": "new Order() exists purely in JVM heap with no Persistence Context tracking." },
+            { "stepNumber": 2, "stepId": "s2", "title": "persist() / find() -> Managed", "detail": "Entity enters the Persistence Context (first-level cache); mutations are dirty-checked and flushed automatically." },
+            { "stepNumber": 3, "stepId": "s3", "title": "detach() / close() -> Detached", "detail": "Context closes after @Transactional returns; entity keeps its ID but Hibernate stops tracking changes and lazy proxies throw LazyInitializationException." },
+            { "stepNumber": 4, "stepId": "s4", "title": "merge() -> Managed copy", "detail": "merge(detached) loads/creates a Managed copy, copies fields onto it, and returns the Managed reference (use the returned object!)." },
+            { "stepNumber": 5, "stepId": "s5", "title": "remove() -> Removed", "detail": "Marks the Managed entity for deletion; SQL DELETE executes on flush/commit." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Animate the state machine showing exact `EntityManager` calls on every transition.", "diagramIds": ["jpa-entity-lifecycle-state"] },
+        { "key": "code", "title": "Jakarta Persistence 3.x Lifecycle Example", "markdown": "Demonstrating `persist`, dirty checking, `detach`, and `merge`:" },
+        { "key": "realWorld", "title": "Why merge() Returns a New Reference", "markdown": "A classic bug is calling `em.merge(detachedOrder)` and ignoring its return value, then continuing to mutate `detachedOrder`—which remains detached! Always capture `Order managed = em.merge(detachedOrder);`." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Passing a detached entity to `persist()` throws `EntityExistsException` / `PersistentObjectException`; use `merge()` instead." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "Hibernate 6/7 removals:" },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**T-M-D-R**: **T**ransient (new) -> **M**anaged (tracked) -> **D**etached (logged out) -> **R**emoved (deleted)." },
+        { "key": "references", "title": "Official References", "markdown": "Verified against Hibernate ORM 6.x docs:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "jpa-lifecycle-code",
+        "title": "JPA EntityManager Lifecycle Transitions (Jakarta Persistence 3.x)",
+        "language": "java",
+        "filename": "OrderLifecycleService.java",
+        "runnableStandalone": false,
+        "code": "import jakarta.persistence.EntityManager;\nimport org.springframework.transaction.annotation.Transactional;\n\npublic class OrderLifecycleService {\n    @Transactional\n    public void demo(EntityManager em, Order detached) {\n        Order fresh = new Order(\"PENDING\"); // 1. Transient\n        em.persist(fresh);                  // 2. Managed (dirty-checked)\n        fresh.setStatus(\"PAID\");            // Auto-UPDATE on flush!\n\n        Order managed = em.merge(detached); // 3. Re-attach Detached -> use returned ref!\n        em.remove(managed);                 // 4. Removed -> DELETE on flush\n    }\n    static class Order { String status; Order(String s) { status = s; } void setStatus(String s) { status = s; } }\n}",
+        "expectedOutput": "INSERT -> UPDATE (dirty check) -> DELETE on transaction commit"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      { "title": "Trap: Still calling Hibernate's legacy save() / update() / saveOrUpdate()", "explanation": "Hibernate 6 deprecated save(), update(), and saveOrUpdate(), and Hibernate 7 removes them. Use JPA-standard persist() and merge()." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Hibernate 6 / Jakarta Persistence 3", "note": "Packages moved to jakarta.persistence.*; legacy save/update/saveOrUpdate deprecated." },
+      { "ecosystem": "Hibernate 7", "note": "Removes legacy Session.save/update/saveOrUpdate; requires Jakarta Persistence 3.2." }
+    ],
+    "followUps": [
+      { "question": "What is the difference between persist() and merge()?", "answer": "persist() makes a Transient entity Managed (void return, mutates the passed object); merge() copies state from a Detached entity onto a Managed instance and returns that Managed instance." },
+      { "question": "When does Hibernate actually execute SQL INSERT/UPDATE/DELETE?", "answer": "Typically delayed until flush() (before JPQL queries or at transaction commit) using write-behind caching—except IDENTITY PK generation, which inserts immediately on persist() to obtain the generated ID." },
+      { "question": "What happens if you access a lazy collection on a Detached entity?", "answer": "Hibernate throws LazyInitializationException because the backing Session is closed." }
+    ],
+    "references": [
+      { "title": "Hibernate ORM 6 User Guide: Persistence Contexts", "url": "https://docs.jboss.org/hibernate/orm/6.6/userguide/html_single/Hibernate_User_Guide.html#pc" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "jpa-entity-lifecycle-state",
+        "kind": "state",
+        "title": "JPA / Hibernate Entity Lifecycle States",
+        "direction": "LR",
+        "nodes": [
+          { "id": "tr", "label": "Transient", "sublabel": "new Entity()", "shape": "rounded", "tone": "neutral" },
+          { "id": "mg", "label": "Managed", "sublabel": "in PersistenceContext", "shape": "rounded", "tone": "success" },
+          { "id": "dt", "label": "Detached", "sublabel": "context closed", "shape": "rounded", "tone": "warning" },
+          { "id": "rm", "label": "Removed", "sublabel": "scheduled DELETE", "shape": "end", "tone": "danger" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "tr", "to": "mg", "label": "persist()" },
+          { "id": "e2", "from": "mg", "to": "dt", "label": "detach() / close()" },
+          { "id": "e3", "from": "dt", "to": "mg", "label": "merge()", "style": "dashed" },
+          { "id": "e4", "from": "mg", "to": "rm", "label": "remove()" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Transient object", "narration": "Instantiating an entity with new creates a Transient object unknown to Hibernate.", "highlight": ["tr"] },
+          { "id": "s2", "title": "Become Managed", "narration": "persist() (or find()) puts the entity in the Persistence Context with dirty checking.", "highlight": ["tr", "mg", "e1"] },
+          { "id": "s3", "title": "Detach on close", "narration": "Closing or clearing the EntityManager moves the entity to Detached.", "highlight": ["mg", "dt", "e2"] },
+          { "id": "s4", "title": "Re-attach with merge", "narration": "merge() copies detached state onto a Managed instance and returns it.", "highlight": ["dt", "mg", "e3"] },
+          { "id": "s5", "title": "Schedule removal", "narration": "remove() marks a Managed entity as Removed, issuing DELETE on flush.", "highlight": ["mg", "rm", "e4"] }
+        ]
+      }
+    ]
+  }
+]

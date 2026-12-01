@@ -1,0 +1,98 @@
+[
+  {
+    "id": "DP-003",
+    "topicId": "DP",
+    "slug": "singleton-pattern-eager-lazy-synchronized-double-checked-locking-with-volatile-bill-pugh-holder-enum-how-can-it-be-broken",
+    "originalText": "Singleton pattern: eager, lazy, synchronized, double-checked locking with volatile, Bill Pugh holder, enum. How can it be broken?",
+    "question": "Compare Java Singleton implementations (DCL with volatile, Bill Pugh holder, enum) and explain how reflection, serialization, and cloning can break them.",
+    "correctionNote": null,
+    "aliases": ["singleton pattern java", "double checked locking volatile", "bill pugh singleton", "enum singleton"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Enum is the safest Java singleton against reflection and serialization; Bill Pugh holder provides clean lazy initialization without explicit locks.",
+      "answer": "A Java Singleton ensures only one instance exists per ClassLoader. Eager initialization creates the instance at class load time; synchronized getInstance() is thread-safe but adds lock overhead on every call. Double-checked locking fixes that by checking null twice around a synchronized block—and MUST mark the instance field volatile to prevent instruction reordering from exposing a half-constructed object. The Bill Pugh static inner holder class achieves lazy, thread-safe initialization via JVM class-initialization guarantees with zero synchronization code. Reflection (setAccessible), deserialization (missing readResolve()), and clone() can break class-based singletons—which is why Joshua Bloch's enum singleton is the safest option, as the JVM forbids reflective enum construction and handles serialization safely.",
+      "keyPoints": [
+        "Double-checked locking requires volatile (prevents half-initialized publish)",
+        "Bill Pugh static inner holder = lazy + thread-safe via <clinit>",
+        "Breakable via Reflection, Serialization (fix: readResolve), and Cloneable",
+        "Enum singleton resists reflection and serialization automatically",
+        "Spring singleton = 1 per ApplicationContext, not per JVM/ClassLoader"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why Naive Lazy Singletons Fail Under Concurrency", "markdown": "Even double-checked locking without `volatile` is broken under the Java Memory Model because `instance = new Singleton()` can publish a non-null reference *before* the constructor finishes writing fields." },
+        {
+          "key": "howItWorks",
+          "title": "Bill Pugh Holder & Enum Singleton Guarantees",
+          "markdown": "Compare the safe class-based and enum approaches:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Private constructor & static access", "detail": "Classic Singleton hides its constructor and exposes getInstance()." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Lazy static Holder", "detail": "Outer class loads without loading Holder; first call to getInstance() triggers JVM thread-safe <clinit> on Holder." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Enum immunity", "detail": "EnumSingleton.INSTANCE is initialized once by <clinit>, and Constructor.newInstance() rejects enums at JVM level." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Examine the UML class structure of Bill Pugh Holder vs Enum Singleton.", "diagramIds": ["singleton-variants-class"] },
+        { "key": "code", "title": "Runnable Java 21 Singleton Variants", "markdown": "Bill Pugh holder, volatile double-checked locking, and enum singleton:" },
+        { "key": "realWorld", "title": "GoF Singleton vs Spring Singleton Scope", "markdown": "In Spring, `singleton` scope means **one bean per ApplicationContext**, not a static global per JVM—making dependency injection, testing, and lifecycle management clean." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Forgetting `volatile` in DCL or forgetting `readResolve()` when implementing `Serializable`." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "Java 5 JMM (`volatile` semantics) fixed DCL; Java 16+ records cannot be singletons cleanly without static holders." },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**Enum wins safety; Bill Pugh wins lazy elegance; DCL needs `volatile`.**" },
+        { "key": "references", "title": "Official References", "markdown": "Verified against JLS §12.4.2 & §8.9:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "singleton-patterns-demo",
+        "title": "Enum Singleton & Bill Pugh Holder (Java 21)",
+        "language": "java",
+        "filename": "SingletonDemo.java",
+        "runnableStandalone": true,
+        "code": "public class SingletonDemo {\n    enum EnumRegistry { INSTANCE; public String id() { return \"enum-singleton\"; } }\n\n    static final class HolderSingleton {\n        private HolderSingleton() {}\n        private static class Holder { static final HolderSingleton INSTANCE = new HolderSingleton(); }\n        public static HolderSingleton getInstance() { return Holder.INSTANCE; }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(EnumRegistry.INSTANCE.id());\n        System.out.println(HolderSingleton.getInstance() == HolderSingleton.getInstance());\n    }\n}",
+        "expectedOutput": "enum-singleton\ntrue"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      { "title": "Trap: Omitting volatile in Double-Checked Locking", "explanation": "Without volatile, another thread can observe a non-null Singleton reference whose constructor fields are still default zero/null values." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 5+ JMM (JSR-133)", "note": "Strengthened volatile happens-before guarantees so double-checked locking with volatile works reliably." }
+    ],
+    "followUps": [
+      { "question": "How do you defend a class-based Singleton against reflection, serialization, and cloning?", "answer": "Throw an exception inside the private constructor if INSTANCE != null (reflection), implement readResolve() returning INSTANCE (serialization), and throw CloneNotSupportedException in clone()—or just use an enum." },
+      { "question": "Can two Singletons exist in the same JVM?", "answer": "Yes, if the class is loaded by two different ClassLoaders (common in servlet containers or OSGi)." },
+      { "question": "Why does Effective Java recommend Enum Singleton?", "answer": "Concise, thread-safe, serialization-safe out of the box, and immune to reflection attacks." }
+    ],
+    "references": [
+      { "title": "JLS §12.4.2: Detailed Initialization Procedure", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-12.html#jls-12.4.2" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "singleton-variants-class",
+        "kind": "class",
+        "title": "Bill Pugh Holder vs Enum Singleton",
+        "direction": "LR",
+        "nodes": [
+          { "id": "outer", "label": "HolderSingleton", "shape": "class", "tone": "compute", "classBody": { "methods": ["- HolderSingleton()", "+ getInstance(): HolderSingleton"] } },
+          { "id": "holder", "label": "Holder", "shape": "class", "tone": "memory", "classBody": { "stereotype": "private static", "fields": ["+ INSTANCE: HolderSingleton"] } },
+          { "id": "enum", "label": "EnumRegistry", "shape": "class", "tone": "success", "classBody": { "stereotype": "enum", "fields": ["+ INSTANCE"], "methods": ["+ id(): String"] } }
+        ],
+        "edges": [
+          { "id": "e1", "from": "outer", "to": "holder", "label": "triggers <clinit>", "kind": "composition" },
+          { "id": "e2", "from": "holder", "to": "enum", "label": "vs enum safety", "style": "dashed" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Lazy outer class", "narration": "Loading HolderSingleton does NOT initialize inner Holder until getInstance() is called.", "highlight": ["outer"] },
+          { "id": "s2", "title": "JVM-synchronized <clinit>", "narration": "First getInstance() triggers JVM class initialization on Holder, guaranteeing thread safety.", "highlight": ["outer", "holder", "e1"] },
+          { "id": "s3", "title": "Enum alternative", "narration": "EnumRegistry.INSTANCE adds built-in immunity against reflection and deserialization.", "highlight": ["enum", "e2"] }
+        ]
+      }
+    ]
+  }
+]

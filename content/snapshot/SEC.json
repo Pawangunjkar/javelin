@@ -1,0 +1,138 @@
+[
+  {
+    "id": "SEC-001",
+    "topicId": "SEC",
+    "slug": "spring-security-architecture-delegatingfilterproxy-filterchainproxy-securityfilterchain-authenticationmanager-providermanager-userdetailsservice-securitycontextholder",
+    "originalText": "Spring Security architecture: DelegatingFilterProxy, FilterChainProxy, SecurityFilterChain, AuthenticationManager, ProviderManager, UserDetailsService, SecurityContextHolder.",
+    "question": "Explain the Spring Security 6 architecture from DelegatingFilterProxy through SecurityFilterChain and AuthenticationManager.",
+    "correctionNote": null,
+    "aliases": ["spring security architecture", "delegatingfilterproxy filterchainproxy", "securityfilterchain lambda dsl"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Requests pass from Servlet container's DelegatingFilterProxy into Spring's FilterChainProxy, which executes the matched SecurityFilterChain and populates SecurityContextHolder.",
+      "answer": "Spring Security hooks into the Servlet container before DispatcherServlet using DelegatingFilterProxy, a Servlet filter that delegates to a Spring-managed bean named FilterChainProxy. FilterChainProxy inspects the request URL and selects a matching SecurityFilterChain (configured in Spring Security 6 as a @Bean using the Lambda DSL, since WebSecurityConfigurerAdapter was removed). The chain executes ordered security filters—like BearerTokenAuthenticationFilter or UsernamePasswordAuthenticationFilter—which delegate credential verification to AuthenticationManager (typically ProviderManager) and its AuthenticationProviders (e.g., DaoAuthenticationProvider calling UserDetailsService + PasswordEncoder). On success, the Authentication is stored in SecurityContextHolder (ThreadLocal by default) for downstream controllers.",
+      "keyPoints": [
+        "DelegatingFilterProxy bridges Servlet container to Spring bean FilterChainProxy",
+        "FilterChainProxy selects matching SecurityFilterChain (@Bean + Lambda DSL)",
+        "AuthenticationManager (ProviderManager) -> AuthenticationProvider -> UserDetailsService",
+        "SecurityContextHolder stores authenticated principal (ThreadLocal)",
+        "WebSecurityConfigurerAdapter removed in Spring Security 6"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why Spring Security Runs as Servlet Filters Before DispatcherServlet", "markdown": "Blocking unauthenticated requests in Servlet Filters rejects unauthorized traffic *before* DispatcherServlet routing, argument deserialization, or controller execution runs, and works identically for static assets, Actuator, and MVC endpoints." },
+        {
+          "key": "howItWorks",
+          "title": "Authentication Request Flow Step by Step",
+          "markdown": "Trace an incoming request through the filter and authentication stack:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "DelegatingFilterProxy bridge", "detail": "Tomcat/Jetty passes the request to DelegatingFilterProxy, which delegates to Spring's FilterChainProxy bean." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Select SecurityFilterChain", "detail": "FilterChainProxy picks the first matching SecurityFilterChain and runs its security filters." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Authenticate via ProviderManager", "detail": "Authentication filter passes an unauthenticated Token to AuthenticationManager -> ProviderManager -> DaoAuthenticationProvider + UserDetailsService." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Populate SecurityContextHolder", "detail": "Authenticated Principal/Authorities are placed in SecurityContextHolder and cleared in a finally block after DispatcherServlet finishes." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "View the **Filter & Authentication Sequence** and **Component Architecture**.", "diagramIds": ["security-arch", "security-auth-seq"] },
+        { "key": "code", "title": "Spring Security 6 Lambda DSL Configuration", "markdown": "Modern `@Bean SecurityFilterChain` without `WebSecurityConfigurerAdapter`:" },
+        { "key": "realWorld", "title": "Multiple SecurityFilterChains with @Order", "markdown": "Production apps often define two `SecurityFilterChain` beans: `@Order(1)` for stateless `/api/**` (JWT, `SessionCreationPolicy.STATELESS`) and `@Order(2)` for `/admin/**` or form login." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Registering custom security filters as `@Component` causes Spring Boot to register them TWICE (once in Tomcat's root filter chain and once inside `SecurityFilterChain`)." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "Spring Security 5.7 -> 6.x:" },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**Bouncer (`DelegatingFilterProxy`) -> VIP List (`FilterChainProxy`) -> Checkpoint (`SecurityFilterChain`) -> ID Check (`ProviderManager`) -> Wristband (`SecurityContextHolder`).**" },
+        { "key": "references", "title": "Official References", "markdown": "Verified against Spring Security 6 docs:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "spring-security-6-dsl",
+        "title": "Spring Security 6 SecurityFilterChain Lambda DSL",
+        "language": "java",
+        "filename": "SecurityConfig.java",
+        "runnableStandalone": false,
+        "code": "import org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.Customizer;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.http.SessionCreationPolicy;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@Configuration\npublic class SecurityConfig {\n    @Bean\n    SecurityFilterChain apiChain(HttpSecurity http) throws Exception {\n        return http\n            .csrf(csrf -> csrf.disable())\n            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n            .authorizeHttpRequests(auth -> auth\n                .requestMatchers(\"/actuator/health\").permitAll()\n                .anyRequest().authenticated())\n            .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))\n            .build();\n    }\n}",
+        "expectedOutput": "Stateless JWT SecurityFilterChain registered as bean"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      { "title": "Trap: Extending WebSecurityConfigurerAdapter in Spring Boot 3", "explanation": "WebSecurityConfigurerAdapter was removed in Spring Security 6. Define a SecurityFilterChain @Bean with Lambda DSL instead." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Spring Security 6 / Boot 3", "note": "Removed WebSecurityConfigurerAdapter; Lambda DSL required/preferred; requestMatchers() replaces antMatchers()." }
+    ],
+    "followUps": [
+      { "question": "Why does DelegatingFilterProxy exist?", "answer": "Servlet containers initialize Filters before Spring's ApplicationContext is fully wired or without Spring DI; DelegatingFilterProxy is a thin Servlet wrapper that looks up the real FilterChainProxy bean from Spring." },
+      { "question": "How does SecurityContextHolder work with @Async or virtual threads?", "answer": "ThreadLocal is not inherited automatically by pool threads; wrap executors with DelegatingSecurityContextExecutor or SecurityContextHolder.MODE_INHERITABLETHREADLOCAL." },
+      { "question": "Where does AuthorizationFilter run in the chain?", "answer": "Near the end of the SecurityFilterChain, after authentication filters have populated SecurityContextHolder and before DispatcherServlet." }
+    ],
+    "references": [
+      { "title": "Spring Security Architecture Reference", "url": "https://docs.spring.io/spring-security/reference/servlet/architecture.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "security-arch",
+        "kind": "architecture",
+        "title": "Spring Security 6 Filter & Auth Architecture",
+        "direction": "LR",
+        "groups": [
+          { "id": "srv", "label": "Servlet Container", "tone": "external" },
+          { "id": "sec", "label": "Spring Security Chain", "tone": "compute" },
+          { "id": "auth", "label": "Auth Providers", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "dfp", "label": "DelegatingFilterProxy", "shape": "rounded", "group": "srv", "tone": "external" },
+          { "id": "fcp", "label": "FilterChainProxy", "shape": "rounded", "group": "sec", "tone": "compute" },
+          { "id": "sfc", "label": "SecurityFilterChain", "sublabel": "ordered filters", "shape": "rounded", "group": "sec", "tone": "compute" },
+          { "id": "ctx", "label": "SecurityContextHolder", "sublabel": "ThreadLocal Principal", "shape": "stack", "group": "sec", "tone": "success" },
+          { "id": "pm", "label": "ProviderManager", "sublabel": "AuthenticationManager", "shape": "rounded", "group": "auth", "tone": "memory" },
+          { "id": "uds", "label": "UserDetailsService", "sublabel": "+ PasswordEncoder", "shape": "cylinder", "group": "auth", "tone": "storage" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "dfp", "to": "fcp", "label": "delegate" },
+          { "id": "e2", "from": "fcp", "to": "sfc", "label": "match URL" },
+          { "id": "e3", "from": "sfc", "to": "pm", "label": "authenticate()" },
+          { "id": "e4", "from": "pm", "to": "uds", "label": "loadUser()" },
+          { "id": "e5", "from": "sfc", "to": "ctx", "label": "setContext()" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Bridge from Servlet", "narration": "DelegatingFilterProxy delegates container requests to Spring's FilterChainProxy bean.", "highlight": ["dfp", "fcp", "e1"] },
+          { "id": "s2", "title": "Match FilterChain", "narration": "FilterChainProxy selects the matching SecurityFilterChain for the request path.", "highlight": ["fcp", "sfc", "e2"] },
+          { "id": "s3", "title": "Verify Credentials", "narration": "Auth filters invoke ProviderManager, which delegates to UserDetailsService + PasswordEncoder.", "highlight": ["sfc", "pm", "uds", "e3", "e4"] },
+          { "id": "s4", "title": "Store SecurityContext", "narration": "Authenticated principal & roles are stored in SecurityContextHolder for the request.", "highlight": ["sfc", "ctx", "e5"] }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "security-auth-seq",
+        "kind": "sequence",
+        "title": "Spring Security Request Authentication Sequence",
+        "participants": [
+          { "id": "cl", "label": "Client", "shape": "actor", "tone": "external" },
+          { "id": "fcp", "label": "FilterChainProxy", "tone": "compute" },
+          { "id": "pm", "label": "ProviderManager", "tone": "memory" },
+          { "id": "uds", "label": "UserDetailsService", "tone": "storage" },
+          { "id": "ds", "label": "DispatcherServlet", "tone": "success" }
+        ],
+        "messages": [
+          { "id": "m1", "from": "cl", "to": "fcp", "label": "HTTP Request + Credentials" },
+          { "id": "m2", "from": "fcp", "to": "pm", "label": "authenticate(token)" },
+          { "id": "m3", "from": "pm", "to": "uds", "label": "loadUserByUsername()" },
+          { "id": "m4", "from": "uds", "to": "pm", "label": "UserDetails", "reply": true },
+          { "id": "m5", "from": "pm", "to": "fcp", "label": "Authenticated Token", "reply": true },
+          { "id": "m6", "from": "fcp", "to": "ds", "label": "chain.doFilter() -> MVC" },
+          { "id": "m7", "from": "ds", "to": "cl", "label": "200 OK", "reply": true }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Enter FilterChainProxy", "narration": "Client request hits FilterChainProxy before DispatcherServlet.", "highlight": ["cl", "fcp", "m1"] },
+          { "id": "s2", "title": "Authenticate credentials", "narration": "ProviderManager loads UserDetails and verifies the password hash or JWT signature.", "highlight": ["fcp", "pm", "uds", "m2", "m3", "m4", "m5"] },
+          { "id": "s3", "title": "Forward to MVC", "narration": "After authorization passes, FilterChainProxy forwards to DispatcherServlet.", "highlight": ["fcp", "ds", "cl", "m6", "m7"] }
+        ]
+      }
+    ]
+  }
+]

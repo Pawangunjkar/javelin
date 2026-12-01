@@ -1,0 +1,6 @@
+pipeline/
+drizzle/
+.env.local
+e2e/
+playwright-report/
+test-results/

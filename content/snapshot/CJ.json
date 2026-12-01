@@ -1,0 +1,314 @@
+[
+  {
+    "id": "CJ-001",
+    "topicId": "CJ",
+    "slug": "what-is-abstraction-and-how-does-java-achieve-it",
+    "originalText": "What is abstraction, and how does Java achieve it?",
+    "question": "What is abstraction, and how does Java achieve it?",
+    "correctionNote": null,
+    "aliases": ["java abstraction", "abstract class vs interface abstraction", "abstraction vs encapsulation"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U1"],
+    "shortAnswer": {
+      "oneLiner": "Abstraction hides implementation complexity behind a clean contract, achieved in Java via interfaces and abstract classes.",
+      "answer": "Abstraction means exposing what an object does while hiding how it does it. In Java, you achieve abstraction using interfaces and abstract classes. An interface defines a pure behavioral contract—since Java 8 and 9 it can also include default, static, and private helper methods, though it still holds no instance state. An abstract class lets you share partial implementation, instance fields, and constructors across closely related subclasses while leaving abstract methods for them to complete. Unlike encapsulation, which protects internal data via private fields and access control, abstraction operates at the design level by decoupling callers from concrete implementations.",
+      "keyPoints": [
+        "Hides the 'how' and exposes the 'what'",
+        "Interfaces (pure contract + Java 8/9 default/private methods)",
+        "Abstract classes (shared state + partial implementation)",
+        "Abstraction (design-level) vs Encapsulation (data hiding)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Abstraction Matters",
+          "markdown": "Without abstraction, business services couple directly to concrete classes like `StripeSdkClient` or `JdbcOrderRepo`. Any vendor swap or unit test forces changes across callers. Abstraction introduces a stable contract (`PaymentGateway`, `OrderRepository`) so callers depend only on behavior, never volatile implementation details."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How Java Achieves Abstraction",
+          "markdown": "Trace how callers interact with contracts rather than concrete implementations:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Define contract", "detail": "Declare a pure contract using an interface (e.g., PaymentGateway) or abstract base class." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Share common logic", "detail": "Abstract classes hold shared instance fields and template methods; interfaces share stateless helper behavior via default/private methods." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Implement variants", "detail": "Concrete classes like StripeGateway and AdyenGateway provide the actual network/SDK logic." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Program to the interface", "detail": "CheckoutService accepts PaymentGateway via constructor injection, enabling polymorphism and mock testing." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Inspect the class hierarchy diagram to see how `CheckoutService` depends solely on `PaymentGateway` while concrete providers implement it.",
+          "diagramIds": ["java-abstraction-class"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Combining a sealed interface and concrete records/classes in Java 21:"
+        },
+        {
+          "key": "comparison",
+          "title": "Abstraction vs Encapsulation",
+          "markdown": "Interviewers almost always ask how abstraction differs from encapsulation:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Where This Shows Up in JDK & Spring",
+          "markdown": "JDK examples include `java.util.List` (backed by `ArrayList`, `LinkedList`, `CopyOnWriteArrayList`) and JDBC's `Connection`/`PreparedStatement` interfaces. In Spring, `PlatformTransactionManager` abstracts JDBC, JPA, and JTA transaction engines behind one interface."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Avoid repeating outdated claims that interfaces provide '100% abstraction' without noting Java 8/9 `default`, `static`, and `private` methods."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Key milestones for Java abstraction constructs:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Expect follow-ups comparing abstract classes vs interfaces and sealed hierarchies:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Car pedals vs locked engine hood.** **Abstraction** gives the driver a simple gas/brake pedal interface without exposing combustion timing; **Encapsulation** bolts the hood shut so nobody tampers with internal pistons directly."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Oracle Java SE documentation:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "abstraction-demo",
+        "title": "Interface + Abstract Class Abstraction (Java 21)",
+        "language": "java",
+        "filename": "AbstractionDemo.java",
+        "runnableStandalone": true,
+        "code": "public class AbstractionDemo {\n    interface PaymentGateway {\n        String charge(long cents);\n        default String currency() { return \"USD\"; }\n    }\n\n    static abstract class BaseGateway implements PaymentGateway {\n        protected final String merchantId;\n        protected BaseGateway(String merchantId) { this.merchantId = merchantId; }\n        public String charge(long cents) {\n            return \"[\" + merchantId + \"] \" + executeCharge(cents) + \" \" + currency();\n        }\n        protected abstract String executeCharge(long cents);\n    }\n\n    static final class StripeGateway extends BaseGateway {\n        StripeGateway(String id) { super(id); }\n        protected String executeCharge(long cents) { return \"Stripe charged \" + cents + \"c\"; }\n    }\n\n    public static void main(String[] args) {\n        PaymentGateway gw = new StripeGateway(\"m_42\");\n        System.out.println(gw.charge(1999));\n    }\n}",
+        "expectedOutput": "[m_42] Stripe charged 1999c USD"
+      }
+    ],
+    "compareTable": {
+      "title": "Abstraction vs Encapsulation",
+      "columns": ["Dimension", "Abstraction", "Encapsulation"],
+      "rows": [
+        ["Core Goal", "Hide implementation complexity; show essential contract", "Hide internal data/state; protect invariants"],
+        ["Level", "Design / architecture level", "Implementation / class internals level"],
+        ["Primary Java Tools", "interface, abstract class, sealed types", "private fields, getters/setters, package/module access"],
+        ["Focus", "What an object can do", "How an object protects and mutates its data"],
+        ["Dependency Effect", "Decouples callers from concrete classes", "Prevents invalid external state mutations"],
+        ["Typical Example", "List<String> list = new ArrayList<>()", "private int balance with validated deposit()"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Claiming interfaces cannot have method bodies",
+        "explanation": "Since Java 8 interfaces can contain default and static methods with bodies, and since Java 9 private helper methods too. What they still lack is instance fields and constructors."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8–9", "note": "Interfaces gained default, static (Java 8), and private (Java 9) methods." },
+      { "ecosystem": "Java 17", "note": "Sealed classes and interfaces let architects restrict exactly which subtypes can implement an abstraction." }
+    ],
+    "followUps": [
+      { "question": "When do you pick an abstract class over an interface?", "answer": "Pick an abstract class when subclasses share mutable state, constructors, or non-public protected template hooks; pick an interface for cross-hierarchy capabilities and multiple inheritance of type." },
+      { "question": "Can an abstract class have zero abstract methods?", "answer": "Yes. Declaring a class abstract without abstract methods simply prevents direct instantiation while allowing subclasses to extend it." },
+      { "question": "How does abstraction enable unit testing?", "answer": "Callers depend on an interface, so tests can inject an in-memory fake or Mockito mock without hitting databases or external APIs." }
+    ],
+    "references": [
+      { "title": "Java Tutorials: Abstract Methods and Classes", "url": "https://docs.oracle.com/javase/tutorial/java/IandI/abstract.html" },
+      { "title": "Java Tutorials: Interfaces", "url": "https://docs.oracle.com/javase/tutorial/java/IandI/createinterface.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "java-abstraction-class",
+        "kind": "class",
+        "title": "Programming to a PaymentGateway abstraction",
+        "direction": "TB",
+        "nodes": [
+          { "id": "svc", "label": "CheckoutService", "shape": "class", "tone": "compute", "classBody": { "fields": ["- gateway: PaymentGateway"], "methods": ["+ checkout(long cents)"] } },
+          { "id": "gw", "label": "PaymentGateway", "shape": "class", "tone": "success", "classBody": { "stereotype": "interface", "methods": ["+ charge(long): String"] } },
+          { "id": "base", "label": "BaseGateway", "shape": "class", "tone": "memory", "classBody": { "stereotype": "abstract", "fields": ["# merchantId: String"], "methods": ["# executeCharge(long)"] } },
+          { "id": "stripe", "label": "StripeGateway", "shape": "class", "tone": "neutral", "classBody": { "methods": ["# executeCharge(long)"] } }
+        ],
+        "edges": [
+          { "id": "e1", "from": "svc", "to": "gw", "label": "depends on", "kind": "aggregation" },
+          { "id": "e2", "from": "base", "to": "gw", "label": "implements", "kind": "implements", "style": "dashed" },
+          { "id": "e3", "from": "stripe", "to": "base", "label": "extends", "kind": "inherits" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Expose contract", "narration": "PaymentGateway declares the pure contract without exposing HTTP or SDK internals.", "highlight": ["gw"] },
+          { "id": "s2", "title": "Share template logic", "narration": "BaseGateway implements PaymentGateway to share merchantId state and pre-checks.", "highlight": ["base", "gw", "e2"] },
+          { "id": "s3", "title": "Implement concrete SDK", "narration": "StripeGateway extends BaseGateway and supplies only the vendor-specific charge call.", "highlight": ["stripe", "base", "e3"] },
+          { "id": "s4", "title": "Decouple caller", "narration": "CheckoutService depends solely on PaymentGateway, allowing effortless swaps and test mocks.", "highlight": ["svc", "gw", "e1"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-012",
+    "topicId": "CJ",
+    "slug": "string-pool-vs-heap-abc-vs-new-string-abc-intern-how-many-objects-are-created",
+    "originalText": "String pool vs heap: `\"abc\"` vs `new String(\"abc\")`, `intern()`. How many objects are created?",
+    "question": "How do the String Pool and Heap work for `\"abc\"` vs `new String(\"abc\")` and `intern()`?",
+    "correctionNote": null,
+    "aliases": ["string pool vs heap", "new string object count", "string intern java"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U11", "U67"],
+    "shortAnswer": {
+      "oneLiner": "String literals live in the Heap's String Pool; new String(\"abc\") always allocates a separate Heap object.",
+      "answer": "Since Java 7, the String Pool lives inside the main Heap rather than PermGen. A literal like \"abc\" resolves to a single shared String instance inside the String Pool—created once when the class loads or resolves. Calling new String(\"abc\") always allocates a brand-new String object in the regular Heap; if \"abc\" wasn't already in the pool, the literal also creates a pooled copy, meaning two objects total (one in Heap, one in Pool), otherwise just one new Heap object. Calling intern() on a Heap String checks the pool: if an equal String exists, it returns that pooled reference; otherwise it adds this reference to the pool and returns it.",
+      "keyPoints": [
+        "String Pool lives in the Heap since Java 7",
+        "Literal \"abc\" reuses single pooled instance",
+        "new String(\"abc\") creates 1 or 2 objects total",
+        "intern() returns canonical pooled reference",
+        "Compile-time constant folding (\"a\" + \"b\")"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Java Interns String Literals",
+          "markdown": "Applications create millions of identical short Strings (HTTP headers, status names, enum keys). Deduplicating literals in a canonical **String Pool** (`StringTable`, a fixed/resizable native hash table pointing to Heap `String` objects) saves massive heap space and enables fast reference checks after interning."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Memory Allocation Step by Step",
+          "markdown": "Follow the references on stack, regular heap, and String Pool:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Literal lookup in pool", "detail": "String s1 = \"abc\" checks the String Pool inside the Heap and creates/reuses one canonical \"abc\" String." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Second literal reuses ref", "detail": "String s2 = \"abc\" gets the exact same pooled reference, so s1 == s2 is true." },
+            { "stepNumber": 3, "stepId": "s3", "title": "new String forces Heap copy", "detail": "String s3 = new String(\"abc\") allocates a distinct String object in regular Heap (1 new object if \"abc\" is already pooled, 2 if not). s1 == s3 is false." },
+            { "stepNumber": 4, "stepId": "s4", "title": "intern() returns pool ref", "detail": "s3.intern() returns the canonical pooled instance, so s3.intern() == s1 is true." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Trace stack variables pointing into regular Heap vs the String Pool region inside the Heap.",
+          "diagramIds": ["string-pool-memory"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Verification",
+          "markdown": "Test literal pooling, `new String`, compile-time constant folding, and `intern()`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Compact Strings & G1 Deduplication",
+          "markdown": "Since Java 9, `String` stores `byte[]` + `coder` (LATIN1 or UTF16) instead of `char[]`, halving memory for ASCII strings. With `-XX:+UseStringDeduplication` under G1 GC, the JVM can even share underlying `byte[]` arrays across distinct Heap `String` instances."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Watch out for the \"PermGen\" myth and runtime `+` concatenation vs compile-time constant folding."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "String Pool memory placement and backing array changes:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups on `StringTable` and GC:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Library catalog vs photocopying.** A literal `\"abc\"` checks out the single cataloged book from the String Pool; `new String(\"abc\")` prints a fresh photocopy onto your desk (regular Heap)."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "string-pool-demo",
+        "title": "String Pool, Constant Folding, and intern() (Java 21)",
+        "language": "java",
+        "filename": "StringPoolDemo.java",
+        "runnableStandalone": true,
+        "code": "public class StringPoolDemo {\n    public static void main(String[] args) {\n        String s1 = \"abc\";\n        String s2 = \"a\" + \"bc\"; // Compile-time constant folded -> pooled \"abc\"\n        String s3 = new String(\"abc\");\n        String s4 = s3.intern();\n\n        System.out.println(\"s1 == s2: \" + (s1 == s2));\n        System.out.println(\"s1 == s3: \" + (s1 == s3));\n        System.out.println(\"s1 == s4: \" + (s1 == s4));\n    }\n}",
+        "expectedOutput": "s1 == s2: true\ns1 == s3: false\ns1 == s4: true"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Saying the String Pool is in PermGen",
+        "explanation": "It moved to the main Heap in Java 7 so pooled strings can be garbage-collected alongside regular objects, and PermGen was removed completely in Java 8."
+      },
+      {
+        "title": "Trap: Overusing String.intern() in hot loops",
+        "explanation": "The StringTable is a global concurrent hash table; interning arbitrary unbounded user strings adds contention and memory pressure. Prefer bounded caches or enum/constant keys."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7–8", "note": "Moved String Pool from PermGen into main Heap (7); removed PermGen entirely in favor of Metaspace (8)." },
+      { "ecosystem": "Java 9+", "note": "Compact Strings (byte[] + coder); javac compiles dynamic + via invokedynamic StringConcatFactory." }
+    ],
+    "followUps": [
+      { "question": "Can garbage collection reclaim Strings in the String Pool?", "answer": "Yes. Because the String Pool lives in the Heap and holds weak references from the VM StringTable, unreferenced pooled Strings (e.g. from intern() or unloaded classes) are collected by GC." },
+      { "question": "What about \"a\" + \"bc\" vs var a = \"a\"; a + \"bc\"?", "answer": "Two literals form a compile-time constant expression folded by javac to \"abc\" (pooled). Concatenating a non-final runtime variable produces a new Heap String at runtime." },
+      { "question": "How many objects does new String(\"xyz\") create if \"xyz\" was never used before?", "answer": "Two: the pooled literal \"xyz\" created when resolving the class constant pool, plus the explicit Heap String created by new." }
+    ],
+    "references": [
+      { "title": "Java Language Specification §3.10.5: String Literals", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-3.html#jls-3.10.5" },
+      { "title": "Java 21 String.intern() Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html#intern()" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "string-pool-memory",
+        "kind": "memory",
+        "title": "Stack refs to Heap and String Pool",
+        "direction": "LR",
+        "groups": [
+          { "id": "stack", "label": "Thread Stack", "tone": "compute" },
+          { "id": "heap", "label": "Heap (Regular)", "tone": "memory" },
+          { "id": "pool", "label": "String Pool (inside Heap)", "tone": "success" }
+        ],
+        "nodes": [
+          { "id": "v1", "label": "s1 = \"abc\"", "shape": "stack", "group": "stack", "tone": "compute" },
+          { "id": "v2", "label": "s2 = \"abc\"", "shape": "stack", "group": "stack", "tone": "compute" },
+          { "id": "v3", "label": "s3 = new String", "shape": "stack", "group": "stack", "tone": "compute" },
+          { "id": "v4", "label": "s4 = s3.intern()", "shape": "stack", "group": "stack", "tone": "compute" },
+          { "id": "hobj", "label": "Heap String #2", "sublabel": "\"abc\" (new allocation)", "shape": "rounded", "group": "heap", "tone": "warning" },
+          { "id": "pobj", "label": "Pool String #1", "sublabel": "canonical \"abc\"", "shape": "rounded", "group": "pool", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "v1", "to": "pobj", "kind": "reference" },
+          { "id": "e2", "from": "v2", "to": "pobj", "kind": "reference" },
+          { "id": "e3", "from": "v3", "to": "hobj", "kind": "reference" },
+          { "id": "e4", "from": "hobj", "to": "pobj", "label": "intern() lookup", "style": "dashed" },
+          { "id": "e5", "from": "v4", "to": "pobj", "kind": "reference" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Pool literal s1", "narration": "s1 resolves literal \"abc\" in the Heap String Pool, allocating canonical String #1.", "highlight": ["v1", "pobj", "e1"] },
+          { "id": "s2", "title": "Reuse pooled ref", "narration": "s2 resolves the same literal and points to String #1 (s1 == s2 is true).", "highlight": ["v2", "pobj", "e2"] },
+          { "id": "s3", "title": "Allocate Heap object", "narration": "new String(\"abc\") allocates a separate Heap String #2 outside the pool (s1 != s3).", "highlight": ["v3", "hobj", "e3"] },
+          { "id": "s4", "title": "Intern returns canonical ref", "narration": "s3.intern() finds String #1 already in the pool and assigns that reference to s4.", "highlight": ["hobj", "pobj", "v4", "e4", "e5"] }
+        ]
+      }
+    ]
+  }
+]

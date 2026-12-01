@@ -1,0 +1,163 @@
+[
+  {
+    "id": "EXC-001",
+    "topicId": "EXC",
+    "slug": "explain-the-exception-hierarchy-throwable-error-exception-runtimeexception-what-is-the-difference-between-checked-compile-time-and-unchecked-runtime-exceptions",
+    "originalText": "Explain the exception hierarchy: Throwable, Error, Exception, RuntimeException. What is the difference between checked (compile-time) and unchecked (runtime) exceptions?",
+    "question": "Explain the Java Throwable hierarchy and the difference between checked and unchecked exceptions.",
+    "correctionNote": "All exceptions are thrown at runtime; 'checked' means the compiler enforces handling or declaring them via try-catch or throws.",
+    "aliases": ["checked vs unchecked exceptions", "throwable hierarchy", "error vs exception java"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U4", "U41"],
+    "shortAnswer": {
+      "oneLiner": "Throwable branches into Error (JVM/fatal) and Exception; Exception splits into checked exceptions and unchecked RuntimeExceptions.",
+      "answer": "Every throwable in Java extends java.lang.Throwable, which has two direct subclasses: Error and Exception. Errors like OutOfMemoryError and StackOverflowError signal serious JVM or system failures that applications should not catch. Exception represents recoverable conditions and splits into two categories: checked exceptions, which extend Exception directly (like IOException or SQLException) and must be caught or declared with throws at compile time; and unchecked exceptions, which extend RuntimeException (like NullPointerException or IllegalArgumentException) and are not checked by the compiler. Note that every exception occurs at runtime—'checked' simply means the compiler forces you to handle it.",
+      "keyPoints": [
+        "Throwable -> Error vs Exception",
+        "Error = unrecoverable JVM failures (OOM, StackOverflowError)",
+        "Checked Exception = compiler enforces catch or throws",
+        "Unchecked = RuntimeException + Error (no compiler check)",
+        "All exceptions are thrown at runtime"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why the Hierarchy Separates Error, Checked, and Unchecked",
+          "markdown": "Java distinguishes between fatal environment failures (`Error`), expected external failure modes a caller can recover from (`IOException`, checked), and programming/invariant bugs (`RuntimeException`, unchecked) where forcing `throws` everywhere would clutter every signature."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How the Hierarchy Works",
+          "markdown": "Walk the inheritance tree from `Throwable` down:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Root: Throwable", "detail": "Only Throwable subclasses can be thrown or caught. Holds stack trace, message, cause, and suppressed exceptions." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Error branch (unchecked)", "detail": "JVM/linkage problems such as OutOfMemoryError and StackOverflowError. Never catch these in normal code." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Checked Exception branch", "detail": "Subclasses of Exception (excluding RuntimeException) like IOException; javac rejects code that neither catches nor declares them." },
+            { "stepNumber": 4, "stepId": "s4", "title": "RuntimeException branch (unchecked)", "detail": "NPE, IllegalArgumentException, IllegalStateException, and Spring's DataAccessException; no throws declaration required." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Trace the UML inheritance tree from `Throwable` to concrete checked and unchecked types.",
+          "diagramIds": ["exception-hierarchy"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Checked exception declaration vs unchecked validation:"
+        },
+        {
+          "key": "comparison",
+          "title": "Checked vs Unchecked Exceptions",
+          "markdown": "Key compile-time, runtime, and Spring transaction differences:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Spring & Production Philosophy",
+          "markdown": "Spring deliberately translates checked `SQLException`s into unchecked `DataAccessException` subclasses because callers rarely recover from a broken SQL syntax error, and `@Transactional` rolls back by default **only** on unchecked exceptions (`RuntimeException` and `Error`)."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Don't call checked exceptions 'compile-time exceptions'—they are thrown at runtime, just checked at compile time."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Modern Java exception features:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Fire alarm vs flat tire vs speeding ticket.** `Error` = building on fire (evacuate, don't catch). Checked `Exception` = flat tire (compiler makes you pack a spare). `RuntimeException` = bug in your driving."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "exception-hierarchy-demo",
+        "title": "Checked vs Unchecked Exceptions (Java 21)",
+        "language": "java",
+        "filename": "ExceptionDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.io.IOException;\n\npublic class ExceptionDemo {\n    static void readConfig(String path) throws IOException {\n        if (path == null) throw new IllegalArgumentException(\"path required\"); // unchecked\n        throw new IOException(\"Missing file: \" + path); // checked\n    }\n\n    public static void main(String[] args) {\n        try {\n            readConfig(\"app.yml\");\n        } catch (IOException e) {\n            System.out.println(\"Recovered checked: \" + e.getMessage());\n        }\n    }\n}",
+        "expectedOutput": "Recovered checked: Missing file: app.yml"
+      }
+    ],
+    "compareTable": {
+      "title": "Checked vs Unchecked Exceptions",
+      "columns": ["Dimension", "Checked Exception", "Unchecked (RuntimeException / Error)"],
+      "rows": [
+        ["Superclass", "Exception (excluding RuntimeException)", "RuntimeException or Error"],
+        ["Compiler Enforcement", "Must catch or declare throws", "No compile-time check required"],
+        ["When Thrown", "Runtime", "Runtime"],
+        ["Intended Use", "Recoverable external I/O or business failures", "Programming bugs or unrecoverable system state"],
+        ["Spring @Transactional Default", "Commits by default unless rollbackFor is set", "Rolls back automatically"],
+        ["Examples", "IOException, SQLException, TimeoutException", "NullPointerException, OutOfMemoryError"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Catching Throwable or Error",
+        "explanation": "Catching Throwable catches OutOfMemoryError and ThreadDeath/LinkageError, masking fatal JVM instability."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7+", "note": "Multi-catch (catch (IOException | SQLException e)) and try-with-resources introduced." },
+      { "ecosystem": "Java 14+", "note": "Helpful NullPointerExceptions (JEP 358) pinpoint exact null expression in stack traces." }
+    ],
+    "followUps": [
+      { "question": "Does Spring @Transactional roll back on checked exceptions?", "answer": "No—by default @Transactional only rolls back on RuntimeException and Error. Use @Transactional(rollbackFor = Exception.class) to roll back on checked exceptions." },
+      { "question": "Can you throw a checked exception inside a lambda?", "answer": "Standard functional interfaces like Function<T, R> don't declare checked throws, so you either handle it inside, wrap it in an unchecked exception, or define a custom throwing functional interface." },
+      { "question": "What happens if an exception is thrown in both try and try-with-resources close()?", "answer": "The primary try exception propagates while the close() exception is attached via addSuppressed(), accessible via getSuppressed()." }
+    ],
+    "references": [
+      { "title": "JLS §11.1.1: The Kinds of Exceptions", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-11.html#jls-11.1.1" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "exception-hierarchy",
+        "kind": "class",
+        "title": "Java Throwable & Exception Hierarchy",
+        "direction": "TB",
+        "nodes": [
+          { "id": "thr", "label": "Throwable", "shape": "class", "tone": "compute", "classBody": { "methods": ["+ getMessage()", "+ getCause()", "+ getSuppressed()"] } },
+          { "id": "err", "label": "Error", "sublabel": "unchecked · fatal JVM", "shape": "rounded", "tone": "danger" },
+          { "id": "exc", "label": "Exception", "sublabel": "checked (unless Runtime)", "shape": "rounded", "tone": "warning" },
+          { "id": "ioe", "label": "IOException", "sublabel": "checked", "shape": "rounded", "tone": "warning" },
+          { "id": "rte", "label": "RuntimeException", "sublabel": "unchecked", "shape": "rounded", "tone": "success" },
+          { "id": "npe", "label": "NullPointerException", "sublabel": "unchecked", "shape": "rounded", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "err", "to": "thr", "kind": "inherits" },
+          { "id": "e2", "from": "exc", "to": "thr", "kind": "inherits" },
+          { "id": "e3", "from": "ioe", "to": "exc", "kind": "inherits" },
+          { "id": "e4", "from": "rte", "to": "exc", "kind": "inherits" },
+          { "id": "e5", "from": "npe", "to": "rte", "kind": "inherits" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Throwable root", "narration": "Every throwable object inherits stack trace, message, and cause tracking from Throwable.", "highlight": ["thr"] },
+          { "id": "s2", "title": "Fatal Error branch", "narration": "Error (OutOfMemoryError, StackOverflowError) is unchecked and should not be caught.", "highlight": ["err", "thr", "e1"] },
+          { "id": "s3", "title": "Checked Exception branch", "narration": "Subclasses of Exception outside RuntimeException (like IOException) are checked by javac.", "highlight": ["exc", "ioe", "e2", "e3"] },
+          { "id": "s4", "title": "Unchecked RuntimeException", "narration": "RuntimeException and its subclasses (NPE, IllegalArgumentException) bypass compile-time throws checks.", "highlight": ["rte", "npe", "e4", "e5"] }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,109 @@
+[
+  {
+    "id": "DB-001",
+    "topicId": "DB",
+    "slug": "what-is-a-database-index-and-how-does-it-work-internally",
+    "originalText": "What is a database index, and how does it work internally?",
+    "question": "What is a database index, how do B+ trees and clustered vs non-clustered indexes work, and when does the optimizer ignore an index?",
+    "correctionNote": null,
+    "aliases": ["b+ tree index internals", "clustered vs non clustered index", "composite index leftmost prefix"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U37"],
+    "shortAnswer": {
+      "oneLiner": "A database index is typically a balanced B+ tree storing sorted keys and pointers in disk pages so lookups drop from O(N) table scans to O(log N).",
+      "answer": "A database index is an auxiliary data structure—most commonly a balanced B+ tree—that lets the engine locate rows in O(log N) disk page reads instead of a full O(N) sequential scan. In a B+ tree, internal nodes store only routing keys while leaf nodes hold all indexed keys sorted in doubly-linked pages (making range queries like BETWEEN fast). In a clustered index (such as MySQL InnoDB's primary key), the leaf pages store the entire table row; in a non-clustered or secondary index (and PostgreSQL indexes on heap tables), leaves store a pointer (PK or tuple ID) to the heap row unless a covering index satisfies the query directly. Composite indexes follow the leftmost-prefix rule. Indexes speed up reads but slow down INSERT/UPDATE/DELETE and are often skipped on low-selectivity columns, functions like LOWER(email), or leading wildcards like LIKE '%abc'.",
+      "keyPoints": [
+        "Balanced B+ tree: internal routing keys, linked sorted leaf pages",
+        "Clustered (row in leaf) vs Secondary (pointer / double lookup)",
+        "Covering index avoids heap/table lookup (Index-Only Scan)",
+        "Composite index leftmost-prefix rule (a, b, c)",
+        "Write amplification + ignored by functions or leading '%'"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why B+ Trees Win on Disk & SSD Storage", "markdown": "Unlike hash indexes (no range scans) or binary search trees (too deep), a **B+ tree** packs hundreds of keys per 8 KB / 16 KB database page. Even 100 million rows require only 3–4 levels of tree traversal, and linked leaf pages stream sorted range scans sequentially." },
+        {
+          "key": "howItWorks",
+          "title": "B+ Tree Lookup & Table Access Step by Step",
+          "markdown": "Trace an indexed query `SELECT name FROM users WHERE email = 'a@b.com'`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Traverse Root & Branch pages", "detail": "Compare search key against sorted routing keys in Root and internal B+ tree pages." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Land on Leaf page", "detail": "Binary-search within the 8KB/16KB leaf page to find the matching key + row pointer (ctid in Postgres, PK in InnoDB)." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Heap/Clustered fetch (or Index-Only)", "detail": "If covering index (e.g. INCLUDE (name)), return immediately; otherwise fetch full row from Heap/Clustered table." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Trace B+ tree root -> branch -> leaf -> table row lookup in the memory/architecture diagram.", "diagramIds": ["btree-index-memory"] },
+        { "key": "code", "title": "PostgreSQL Composite & Covering Index SQL", "markdown": "Creating a leftmost-prefix composite covering index and verifying with `EXPLAIN`:" },
+        { "key": "realWorld", "title": "PostgreSQL Heap vs MySQL InnoDB Clustered PK", "markdown": "PostgreSQL stores all rows in unordered Heap pages and every index (including `PRIMARY KEY`) is a secondary B+ tree pointing to `ctid` (with `INCLUDE` enabling Index-Only Scans). MySQL InnoDB clusters rows directly inside the `PRIMARY KEY` B+ tree, so secondary indexes store the PK and do a second B+ tree lookup." },
+        { "key": "pitfalls", "title": "Common Pitfalls & When Indexes Are Ignored", "markdown": "Wrapping an indexed column in a function (`WHERE LOWER(email) = ...`), leading wildcards (`LIKE '%foo'`), implicit type casts, or skipping the leftmost column of `(a, b)` forces a sequential scan." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "PostgreSQL `INCLUDE` covering indexes (PG 11+) and B-tree deduplication (PG 13+)." },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common database follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**Book Index -> Page Number.** A secondary index tells you the page number (`ctid` / PK); a **covering index** prints the answer right in the index so you never flip to the chapter!" },
+        { "key": "references", "title": "Official References", "markdown": "Verified against PostgreSQL documentation:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "postgres-covering-index",
+        "title": "PostgreSQL Composite Covering Index (PostgreSQL 16+)",
+        "language": "sql",
+        "filename": "indexes.sql",
+        "runnableStandalone": false,
+        "code": "-- Supports WHERE tenant_id = ? AND created_at >= ? as an Index-Only Scan\nCREATE INDEX idx_orders_tenant_created\n  ON orders (tenant_id, created_at DESC)\n  INCLUDE (total_cents, status);\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT total_cents, status\nFROM orders\nWHERE tenant_id = 42 AND created_at >= NOW() - INTERVAL '7 days';",
+        "expectedOutput": "Index Only Scan using idx_orders_tenant_created on orders"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      { "title": "Trap: Indexing every column indiscriminately", "explanation": "Every extra index slows down INSERT/UPDATE/DELETE (write amplification + page splits) and consumes buffer pool RAM." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "PostgreSQL 11–16", "note": "INCLUDE covering columns (11+), B-tree key deduplication (13+), and parallel B-tree builds." }
+    ],
+    "followUps": [
+      { "question": "Explain the leftmost-prefix rule on index (a, b, c).", "answer": "The index accelerates queries on (a), (a, b), and (a, b, c), but generally cannot be used efficiently for WHERE b = ? or WHERE c = ? alone because b is only sorted within equal values of a." },
+      { "question": "Why are random UUIDv4 primary keys bad for InnoDB clustered B+ trees?", "answer": "Random UUIDv4 inserts scatter across random leaf pages, causing frequent page splits, fragmentation, and cache misses—prefer monotonic UUIDv7 or BIGSERIAL." },
+      { "question": "What is a partial index in PostgreSQL?", "answer": "An index with a WHERE clause (e.g., WHERE status = 'PENDING') that indexes only hot active rows, staying tiny and fast." }
+    ],
+    "references": [
+      { "title": "PostgreSQL Documentation: Indexes & B-Tree Internals", "url": "https://www.postgresql.org/docs/current/indexes-types.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "btree-index-memory",
+        "kind": "memory",
+        "title": "B+ Tree Index Traversal to Table Heap",
+        "direction": "TB",
+        "groups": [
+          { "id": "btree", "label": "B+ Tree Index Pages (8KB/16KB)", "tone": "compute" },
+          { "id": "heap", "label": "Table Storage", "tone": "storage" }
+        ],
+        "nodes": [
+          { "id": "root", "label": "Root Page", "sublabel": "keys [100 | 500]", "shape": "rounded", "group": "btree", "tone": "compute" },
+          { "id": "b1", "label": "Branch < 100", "sublabel": "keys [20 | 50]", "shape": "rounded", "group": "btree", "tone": "compute" },
+          { "id": "b2", "label": "Branch 100..499", "sublabel": "keys [200 | 350]", "shape": "rounded", "group": "btree", "tone": "compute" },
+          { "id": "l1", "label": "Leaf: 42 -> ptr", "sublabel": "sorted + linked", "shape": "stack", "group": "btree", "tone": "success" },
+          { "id": "l2", "label": "Leaf: 120..300", "sublabel": "range scan next ->", "shape": "stack", "group": "btree", "tone": "memory" },
+          { "id": "row", "label": "Table Row Page", "sublabel": "Heap ctid / Clustered row", "shape": "cylinder", "group": "heap", "tone": "storage" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "root", "to": "b1", "label": "k < 100" },
+          { "id": "e2", "from": "root", "to": "b2", "label": "100 <= k < 500" },
+          { "id": "e3", "from": "b1", "to": "l1", "label": "k = 42" },
+          { "id": "e4", "from": "b2", "to": "l2" },
+          { "id": "e5", "from": "l1", "to": "l2", "label": "next leaf", "style": "dashed" },
+          { "id": "e6", "from": "l1", "to": "row", "label": "fetch tuple", "kind": "reference" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Descend Root -> Branch", "narration": "The engine compares key 42 in the Root page and follows the left Branch page (< 100).", "highlight": ["root", "b1", "b2", "e1", "e2"] },
+          { "id": "s2", "title": "Locate sorted Leaf entry", "narration": "Branch routes directly to the Leaf page containing 42 and its row pointer (linked leaves support fast range scans).", "highlight": ["b1", "l1", "l2", "e3", "e4", "e5"] },
+          { "id": "s3", "title": "Fetch row (unless covering)", "narration": "The engine fetches the full row from Heap/Clustered storage—or skips this step on an Index-Only Scan.", "highlight": ["l1", "row", "e6"] }
+        ]
+      }
+    ]
+  }
+]

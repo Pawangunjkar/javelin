@@ -1,0 +1,115 @@
+[
+  {
+    "id": "TEST-002",
+    "topicId": "TEST",
+    "slug": "mockito-mock-vs-spy-stubbing-verification-mock-vs-mockitobean",
+    "originalText": "Mockito: mock vs spy, stubbing, verification, @Mock vs @MockitoBean.",
+    "question": "Compare Mockito @Mock vs @Spy, stubbing vs verification, and @Mock vs Spring Boot 3.4's @MockitoBean.",
+    "correctionNote": null,
+    "aliases": ["mockito mock vs spy", "mockbean vs mockitobean", "spring boot 3.4 mockitobean"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "@Mock creates a pure dummy proxy; @Spy wraps a real instance; @MockitoBean replaces @MockBean in Spring Boot 3.4+ to swap beans inside the ApplicationContext.",
+      "answer": "In Mockito, @Mock creates a completely synthetic proxy of a class or interface whose methods return default values (null, 0, false) unless explicitly stubbed with when(...).thenReturn(...). @Spy wraps an actual instantiated object so real methods execute unless selectively stubbed (using doReturn(...).when(spy).method() to avoid invoking the real method during stubbing). Use verify() to assert interactions after execution. For unit tests without Spring, use @Mock + @InjectMocks with MockitoExtension. For Spring Boot integration/slice tests (@WebMvcTest, @SpringBootTest), use @MockitoBean (introduced in Spring Boot 3.4 to replace the deprecated @MockBean), which replaces the matching bean inside the Spring ApplicationContext.",
+      "keyPoints": [
+        "@Mock = pure shell returning defaults; @Spy = real instance with selective overrides",
+        "Use doReturn().when(spy) on spies to avoid running real body during setup",
+        "verify(mock, times(1)) asserts behavior/interactions",
+        "@Mock (plain JUnit) vs @MockitoBean (Spring ApplicationContext)",
+        "@MockBean deprecated in Spring Boot 3.4 in favor of @MockitoBean"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why Unit Tests Isolate Collaborators", "markdown": "Unit tests for a service class should run in milliseconds without Postgres or Kafka. Mockito substitutes collaborators with programmable stubs and interaction recorders." },
+        {
+          "key": "howItWorks",
+          "title": "Mockito vs Spring TestContext",
+          "markdown": "Choose the right double for pure unit tests vs Spring slice tests:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Pure Unit Test (@Mock)", "detail": "MockitoExtension injects @Mock doubles into @InjectMocks with zero Spring context startup (~20ms)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Partial Real Behavior (@Spy)", "detail": "Wraps a real object so unstubbed methods run real logic while specific methods are overridden via doReturn()." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Spring Slice Test (@MockitoBean)", "detail": "@WebMvcTest boots MVC layer and replaces real @Service beans inside ApplicationContext using @MockitoBean." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Compare `@Mock` unit tests vs `@MockitoBean` Spring TestContext wiring.", "diagramIds": ["mockito-vs-mockitobean"] },
+        { "key": "code", "title": "JUnit 5 + Mockito + Spring Boot 3.4 @MockitoBean", "markdown": "Pure unit test vs `@WebMvcTest` with `@MockitoBean`:" },
+        { "key": "comparison", "title": "@Mock vs @Spy vs @MockitoBean", "markdown": "Key differences:" },
+        { "key": "realWorld", "title": "Context Caching Penalty of @MockitoBean", "markdown": "Each unique combination of `@MockitoBean` declarations creates a distinct Spring `ApplicationContext` key in the test cache—slowing CI builds if overused on `@SpringBootTest`." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Using `when(spy.foo()).thenReturn(...)` invokes the real `foo()` body during stubbing; always use `doReturn(...).when(spy).foo()` on spies." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "Spring Boot 3.4 migration:" },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**`@Mock` = stunt dummy; `@Spy` = real actor with script tweaks; `@MockitoBean` = swapping an actor inside the Spring theater.**" },
+        { "key": "references", "title": "Official References", "markdown": "Verified against Spring Boot 3.4 & Mockito docs:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "mockito-unit-vs-boot34",
+        "title": "Spring Boot 3.4 @WebMvcTest with @MockitoBean",
+        "language": "java",
+        "filename": "OrderControllerTest.java",
+        "runnableStandalone": false,
+        "code": "import org.junit.jupiter.api.Test;\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;\nimport org.springframework.test.context.bean.override.mockito.MockitoBean;\nimport org.springframework.test.web.servlet.MockMvc;\nimport static org.mockito.Mockito.*;\n\n@WebMvcTest(OrderController.class)\nclass OrderControllerTest {\n    @Autowired MockMvc mockMvc;\n    @MockitoBean OrderService orderService; // Replaces deprecated @MockBean in Boot 3.4+\n\n    @Test\n    void loadsOrder() throws Exception {\n        when(orderService.find(42L)).thenReturn(\"CONFIRMED\");\n        // mockMvc.perform(get(\"/orders/42\"))...\n        verify(orderService, atMostOnce()).find(42L);\n    }\n}",
+        "expectedOutput": "OrderService bean replaced in WebMvcTest ApplicationContext"
+      }
+    ],
+    "compareTable": {
+      "title": "@Mock vs @Spy vs @MockitoBean",
+      "columns": ["Feature", "@Mock", "@Spy", "@MockitoBean (Boot 3.4+)"],
+      "rows": [
+        ["Requires Spring Context?", "No (pure JUnit 5)", "No (pure JUnit 5)", "Yes (registers/replaces Spring bean)"],
+        ["Default Method Behavior", "Returns null / 0 / empty", "Executes real object method", "Returns null / 0 / empty"],
+        ["Safe Stubbing Syntax", "when(m.fn()).thenReturn(x)", "doReturn(x).when(spy).fn()", "when(bean.fn()).thenReturn(x)"],
+        ["Startup Speed", "Instant (~10ms)", "Instant (~10ms)", "Boots Spring TestContext slice"],
+        ["Replaces @MockBean?", "N/A", "N/A", "Yes (@MockBean deprecated in 3.4)"],
+        ["Verify Interactions?", "Yes (verify())", "Yes (verify())", "Yes (verify())"]
+      ]
+    },
+    "pitfalls": [
+      { "title": "Trap: Calling when(spy.call()) instead of doReturn().when(spy).call()", "explanation": "when(spy.call()) actually invokes spy.call() before Mockito intercepts it, which can trigger real DB/network calls or exceptions." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Spring Boot 3.4+", "note": "org.springframework.boot.test.mock.mockito.MockBean deprecated in favor of org.springframework.test.context.bean.override.mockito.MockitoBean." }
+    ],
+    "followUps": [
+      { "question": "What is @MockitoSpyBean in Spring Boot 3.4?", "answer": "The Spring TestContext replacement for @SpyBean, wrapping an existing real Spring bean in a Mockito spy inside the ApplicationContext." },
+      { "question": "How do you capture arguments passed to a mock?", "answer": "Use ArgumentCaptor<T> (or @Captor) with verify(mock).method(captor.capture())." },
+      { "question": "When should you avoid @Mock and use Testcontainers instead?", "answer": "When testing SQL queries, JPA mappings, Flyway migrations, or transaction isolation—mocks cannot validate real database semantics." }
+    ],
+    "references": [
+      { "title": "Spring Framework Reference: Bean Overriding in Tests (@MockitoBean)", "url": "https://docs.spring.io/spring-framework/reference/testing/annotations/integration-spring/annotation-mockitobean.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "mockito-vs-mockitobean",
+        "kind": "compare",
+        "title": "Pure @Mock Unit Test vs Spring @MockitoBean",
+        "direction": "LR",
+        "groups": [
+          { "id": "lane-unit", "label": "JUnit 5 Pure Unit (@Mock)", "tone": "success" },
+          { "id": "lane-spring", "label": "Spring Boot Slice (@MockitoBean)", "tone": "compute" }
+        ],
+        "nodes": [
+          { "id": "u1", "label": "MockitoExtension", "sublabel": "no Spring container", "shape": "rounded", "group": "lane-unit", "tone": "success" },
+          { "id": "u2", "label": "@InjectMocks Service", "sublabel": "wired with @Mock", "shape": "rounded", "group": "lane-unit", "tone": "success" },
+          { "id": "s1", "label": "@WebMvcTest Context", "sublabel": "DispatcherServlet + Filters", "shape": "rounded", "group": "lane-spring", "tone": "compute" },
+          { "id": "s2", "label": "@MockitoBean Service", "sublabel": "overrides real bean", "shape": "rounded", "group": "lane-spring", "tone": "warning" }
+        ],
+        "edges": [
+          { "id": "ue1", "from": "u1", "to": "u2", "label": "injects doubles" },
+          { "id": "se1", "from": "s1", "to": "s2", "label": "replaces bean" }
+        ],
+        "steps": [
+          { "id": "st1", "title": "Initialize test runner", "narration": "MockitoExtension creates plain Java doubles; @WebMvcTest boots the Spring web slice.", "highlight": ["u1", "s1"] },
+          { "id": "st2", "title": "Wire test doubles", "narration": "@InjectMocks injects @Mock directly; @MockitoBean replaces the real bean inside ApplicationContext.", "highlight": ["u2", "ue1", "s2", "se1"] },
+          { "id": "st3", "title": "Stub & verify", "narration": "Both support when(...).thenReturn(...) and verify(...) after execution.", "highlight": ["u1", "u2", "s1", "s2"] }
+        ]
+      }
+    ]
+  }
+]

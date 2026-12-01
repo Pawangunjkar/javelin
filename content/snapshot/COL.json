@@ -1,0 +1,354 @@
+[
+  {
+    "id": "COL-006",
+    "topicId": "COL",
+    "slug": "how-does-hashmap-work-internally-put-get-hashing-collisions-resize-treeification",
+    "originalText": "How does HashMap work internally (put/get, hashing, collisions, resize, treeification)?",
+    "question": "How does Java HashMap work internally across put(), get(), collisions, resizing, and treeification?",
+    "correctionNote": null,
+    "aliases": ["hashmap internals", "hashmap treeification", "hashmap put and get", "hashmap resize java 8"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U5"],
+    "shortAnswer": {
+      "oneLiner": "HashMap spreads key hashes across a power-of-two table, chaining collisions in linked lists that treeify at threshold 8 when capacity >= 64.",
+      "answer": "HashMap stores entries in a Node<K,V>[] table whose capacity is always a power of two, defaulting to 16 with a 0.75 load factor. On put(k, v), it computes hash = h ^ (h >>> 16) to mix upper bits into lower bits, then maps to bucket index (n - 1) & hash. If the bucket is empty, it inserts a new Node. On hash collisions, it walks the bucket comparing hash and equals(): if a key matches, it overwrites the value; otherwise it appends a Node. Since Java 8, if a bucket exceeds TREEIFY_THRESHOLD (8) and table length is at least MIN_TREEIFY_CAPACITY (64), the linked list converts into a balanced Red-Black Tree for O(log n) worst-case lookup, untreeifying back at 6. When size exceeds capacity * 0.75, resize() doubles the table and splits each bucket cleanly into low and high slots.",
+      "keyPoints": [
+        "hash = h ^ (h >>> 16) and index = (n - 1) & hash",
+        "Default capacity 16, load factor 0.75 (threshold 12)",
+        "Java 8 Red-Black Tree: TREEIFY_THRESHOLD = 8, MIN_TREEIFY_CAPACITY = 64",
+        "UNTREEIFY_THRESHOLD = 6 on shrink/resize",
+        "Power-of-two resize splits entries using (e.hash & oldCap) == 0"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why HashMap Uses Power-of-Two Buckets and Tree Bins",
+          "markdown": "Modulo (`%`) is expensive and poorly distributed hash codes collide heavily in low bits. By enforcing power-of-two capacities and XOR-folding upper 16 bits (`h ^ (h >>> 16)`), index calculation becomes a single bitwise AND `(n - 1) & hash`. Converting long chains into Red-Black Trees in Java 8 eliminates O(n) hash-flooding DoS degradation, bounding worst-case lookup to O(log n)."
+        },
+        {
+          "key": "howItWorks",
+          "title": "HashMap put() Pipeline Step by Step",
+          "markdown": "Follow every branch of `HashMap.putVal()` in Java 8+:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Spread hash bits", "detail": "Compute (h = key.hashCode()) ^ (h >>> 16); null key always gets hash 0 and goes to bucket 0." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Compute bucket index", "detail": "Lazy-allocate table of size 16 on first put, then compute index = (n - 1) & hash." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Empty bucket fast path", "detail": "If table[i] == null, insert a new Node directly in O(1)." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Walk list or TreeNode", "detail": "On collision, check head and traverse linked list (or Red-Black Tree). If hash and equals() match, replace value." },
+            { "stepNumber": 5, "stepId": "s5", "title": "Treeify if bin >= 8 & cap >= 64", "detail": "Appends at tail (eliminating Java 7 head-insertion cycle bug). At 8 nodes, calls treeifyBin(): resizes if table.length < 64, else converts to TreeNode." },
+            { "stepNumber": 6, "stepId": "s6", "title": "Resize at threshold (cap * 0.75)", "detail": "Doubles capacity and splits each bucket into loHead (same index) and hiHead (index + oldCap) using (e.hash & oldCap) == 0 without rehashing." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Step through the **putVal() Decision Flow** first, then switch to **HashMap Bucket & Tree Bin Memory** to see how array slots point to single Nodes, linked lists, and Red-Black Trees.",
+          "diagramIds": ["hashmap-put-flow", "hashmap-memory-layout"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Collision & Treeification Demo",
+          "markdown": "Forcing colliding hashCodes to observe HashMap bucket behavior:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Production Tuning & Pre-Sizing",
+          "markdown": "Whenever you know a map will hold N entries, allocate via `HashMap.newHashMap(expectedSize)` (added in Java 19!) instead of `new HashMap<>(expectedSize)`—because `new HashMap<>(100)` only allocates 128 and still resizes at 96 (`128 * 0.75`), whereas `HashMap.newHashMap(100)` sizes capacity to 256 automatically."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Watch out for mutable keys, concurrent access infinite loops (Java 7), and wrong pre-sizing math."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Java 7 -> Java 8 -> Java 19+ improvements:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Classic HashMap follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**16 lockers, 0.75 full, 8-in-a-row turns into a tree (if >= 64 lockers).** Remember the numbers: **16 · 0.75 · 8 · 64 · 6**."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against OpenJDK Java 21 Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "hashmap-presize-demo",
+        "title": "HashMap Collision & Java 19 HashMap.newHashMap() (Java 21)",
+        "language": "java",
+        "filename": "HashMapInternalsDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class HashMapInternalsDemo {\n    record CollidingKey(int id) {\n        @Override public int hashCode() { return 42; } // force single-bucket collision\n    }\n\n    public static void main(String[] args) {\n        Map<CollidingKey, String> map = HashMap.newHashMap(64);\n        for (int i = 0; i < 12; i++) {\n            map.put(new CollidingKey(i), \"val-\" + i);\n        }\n        System.out.println(\"Size: \" + map.size());\n        System.out.println(\"Lookup key 7: \" + map.get(new CollidingKey(7)));\n    }\n}",
+        "expectedOutput": "Size: 12\nLookup key 7: val-7"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Treeification happens immediately at 8 items even on a tiny HashMap",
+        "explanation": "If table capacity is under MIN_TREEIFY_CAPACITY (64), HashMap prefers doubling the table via resize() instead of treeifying, because spreading buckets is cheaper than maintaining tree nodes."
+      },
+      {
+        "title": "Trap: Using mutable objects as HashMap keys",
+        "explanation": "If a key's fields mutate after put() and change its hashCode(), get() computes a different bucket index and permanently loses the entry."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8", "note": "Tail insertion in linked lists + Red-Black Tree conversion at TREEIFY_THRESHOLD = 8 (MIN_TREEIFY_CAPACITY = 64, UNTREEIFY_THRESHOLD = 6)." },
+      { "ecosystem": "Java 19+", "note": "Added HashMap.newHashMap(int numMappings) to compute exact capacity without triggering premature resize." }
+    ],
+    "followUps": [
+      { "question": "Why does HashMap resize by checking (e.hash & oldCap) == 0?", "answer": "Doubling capacity adds one higher bit to the mask (n - 1). Each entry either stays at index j (new bit is 0) or moves to j + oldCap (new bit is 1), avoiding re-modulo calculations." },
+      { "question": "Why does HashMap allow one null key while ConcurrentHashMap forbids it?", "answer": "In ConcurrentHashMap, get(key) returning null would be ambiguous between 'key absent' and 'value is null' without extra locking via containsKey()." },
+      { "question": "What is the time complexity of HashMap get()?", "answer": "O(1) average with a good hashCode(), and O(log n) worst-case since Java 8 for Comparable or treeified bins (down from O(n) in Java 7)." }
+    ],
+    "references": [
+      { "title": "Java 21 HashMap Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "hashmap-put-flow",
+        "kind": "flow",
+        "title": "HashMap.put(key, val) decision flow",
+        "direction": "LR",
+        "nodes": [
+          { "id": "hash", "label": "Spread Hash", "sublabel": "h ^ (h >>> 16)", "shape": "rounded", "tone": "compute" },
+          { "id": "idx", "label": "Bucket Index", "sublabel": "(n - 1) & hash", "shape": "rounded", "tone": "compute" },
+          { "id": "empty", "label": "Bucket empty?", "shape": "diamond", "tone": "network" },
+          { "id": "ins", "label": "Insert Node", "sublabel": "table[i] = new Node", "shape": "rounded", "tone": "success" },
+          { "id": "walk", "label": "Walk List / Tree", "sublabel": "match hash + equals", "shape": "rounded", "tone": "memory" },
+          { "id": "tree", "label": "Check Treeify", "sublabel": "bin >= 8 & cap >= 64", "shape": "diamond", "tone": "warning" },
+          { "id": "resize", "label": "Resize x2?", "sublabel": "size > cap * 0.75", "shape": "diamond", "tone": "storage" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "hash", "to": "idx" },
+          { "id": "e2", "from": "idx", "to": "empty" },
+          { "id": "e3", "from": "empty", "to": "ins", "label": "yes" },
+          { "id": "e4", "from": "empty", "to": "walk", "label": "collision" },
+          { "id": "e5", "from": "walk", "to": "tree", "label": "new tail" },
+          { "id": "e6", "from": "ins", "to": "resize" },
+          { "id": "e7", "from": "tree", "to": "resize", "label": "done" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Spread hash bits", "narration": "XOR high 16 bits into low 16 bits so small tables still benefit from upper hash entropy.", "highlight": ["hash", "e1"] },
+          { "id": "s2", "title": "Index into table", "narration": "Mask with (n - 1) & hash to pick bucket i in O(1).", "highlight": ["idx", "empty", "e2"] },
+          { "id": "s3", "title": "Empty slot fast path", "narration": "If bucket i is null, write the new Node directly.", "highlight": ["empty", "ins", "e3", "e6"] },
+          { "id": "s4", "title": "Handle collision", "narration": "Walk the linked list or TreeNode bin; update existing key if hash and equals() match.", "highlight": ["walk", "e4", "e5"] },
+          { "id": "s5", "title": "Treeify long bins", "narration": "At 8 nodes in a bucket, convert to a Red-Black Tree if capacity >= 64, otherwise resize.", "highlight": ["tree", "e7"] },
+          { "id": "s6", "title": "Double table on threshold", "narration": "When size exceeds capacity * 0.75, resize() doubles the array and splits buckets by (hash & oldCap).", "highlight": ["resize"] }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "hashmap-memory-layout",
+        "kind": "memory",
+        "title": "HashMap bucket table, linked list, and Red-Black tree",
+        "direction": "LR",
+        "groups": [
+          { "id": "tbl", "label": "Node[] table (cap=16+)", "tone": "compute" },
+          { "id": "bins", "label": "Bucket Chains & Trees", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "b0", "label": "table[0]", "sublabel": "null key slot", "shape": "stack", "group": "tbl", "tone": "compute" },
+          { "id": "b3", "label": "table[3]", "sublabel": "linked collision", "shape": "stack", "group": "tbl", "tone": "compute" },
+          { "id": "b7", "label": "table[7]", "sublabel": ">= 8 nodes", "shape": "stack", "group": "tbl", "tone": "warning" },
+          { "id": "n0", "label": "Node(null, v0)", "shape": "rounded", "group": "bins", "tone": "success" },
+          { "id": "n3a", "label": "Node(k1, v1)", "shape": "rounded", "group": "bins", "tone": "memory" },
+          { "id": "n3b", "label": "Node(k2, v2)", "shape": "rounded", "group": "bins", "tone": "memory" },
+          { "id": "t7", "label": "TreeNode Root", "sublabel": "Red-Black O(log n)", "shape": "rounded", "group": "bins", "tone": "warning" }
+        ],
+        "edges": [
+          { "id": "m1", "from": "b0", "to": "n0", "kind": "reference" },
+          { "id": "m2", "from": "b3", "to": "n3a", "kind": "reference" },
+          { "id": "m3", "from": "n3a", "to": "n3b", "label": "next", "kind": "reference" },
+          { "id": "m4", "from": "b7", "to": "t7", "label": "treeifyBin", "kind": "reference" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Null key at slot 0", "narration": "Null keys always hash to 0 and land in table[0].", "highlight": ["b0", "n0", "m1"] },
+          { "id": "s2", "title": "Linked list bin", "narration": "Moderate collisions chain Nodes singly via next pointers.", "highlight": ["b3", "n3a", "n3b", "m2", "m3"] },
+          { "id": "s3", "title": "Treeified bin", "narration": "Heavy collisions (>= 8 items, table >= 64) rebalance into TreeNodes for O(log n) lookup.", "highlight": ["b7", "t7", "m4"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "COL-008",
+    "topicId": "COL",
+    "slug": "how-does-concurrenthashmap-work-compare-java-7-segments-with-java-8-cas-and-bin-level-locking",
+    "originalText": "How does ConcurrentHashMap work? Compare Java 7 segments with Java 8+ CAS and bin-level locking.",
+    "question": "How does ConcurrentHashMap work internally, and how did Java 8 replace Java 7 segments with CAS and bin-level locking?",
+    "correctionNote": null,
+    "aliases": ["concurrenthashmap java 8", "concurrenthashmap cas synchronized", "concurrenthashmap segments"],
+    "level": "S",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U60"],
+    "shortAnswer": {
+      "oneLiner": "Java 8+ ConcurrentHashMap uses lock-free volatile reads, CAS for empty buckets, and synchronized on the bucket head node instead of Segment locks.",
+      "answer": "In Java 7, ConcurrentHashMap partitioned the map into 16 independent ReentrantLock Segments, limiting concurrency to 16 writers. Java 8 removed Segments entirely and adopted a node-array architecture similar to HashMap. Reads (get) are completely lock-free using volatile Node value and next fields. On put(), if the target bucket is empty, it inserts via an atomic Compare-And-Swap (CAS) without any lock. If a collision occurs, it acquires a synchronized lock only on that single bucket's head Node, giving concurrency proportional to the table size. During resize, threads cooperatively help transfer bins marked with ForwardingNode. Null keys and values are disallowed to avoid ambiguity in concurrent lookups.",
+      "keyPoints": [
+        "Java 7: 16 ReentrantLock Segments vs Java 8: bin-level synchronized",
+        "Lock-free reads via volatile Node.val and Node.next",
+        "CAS insertion on empty bucket (no lock acquired)",
+        "Cooperative multi-threaded resize via ForwardingNode",
+        "No null keys/values; atomic compute() and merge()"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Java 8 Replaced Segments",
+          "markdown": "Java 7 `Segment`s added extra indirection (Segment -> HashEntry[] -> HashEntry) and capped write parallelism at `concurrencyLevel` (default 16). By locking only the **head Node** of each bucket and using **CAS** for empty slots, Java 8 lowers memory overhead and scales lock granularity automatically as the table grows."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Java 8+ putVal() & Resize Mechanics",
+          "markdown": "Step through concurrent `put()` execution:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Reject null keys/values", "detail": "ConcurrentHashMap throws NullPointerException immediately on null key or value." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Spread hash & read volatile slot", "detail": "Applies spread(h) and reads table[i] via Unsafe/VarHandle volatile read." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Empty bin -> CAS insert", "detail": "Uses casTabAt(tab, i, null, new Node) so uncontended inserts stay lock-free." },
+            { "stepNumber": 4, "stepId": "s4", "title": "ForwardingNode -> help transfer", "detail": "If hash == MOVED (-1), another thread is resizing; this thread helps migrate buckets before retrying." },
+            { "stepNumber": 5, "stepId": "s5", "title": "Collision -> synchronized(head)", "detail": "Acquires monitor on only that single bucket head Node to append/update or treeify." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Follow the lock-free CAS vs bin-level `synchronized` branches in the flow diagram.",
+          "diagramIds": ["chm-put-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Atomic compute() Example",
+          "markdown": "Using `computeIfAbsent` and `merge` safely across virtual/platform threads:"
+        },
+        {
+          "key": "comparison",
+          "title": "Java 7 Segments vs Java 8+ CAS & Bin Locking",
+          "markdown": "Architectural differences:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Production Pitfall: Recursive computeIfAbsent",
+          "markdown": "Never call `map.computeIfAbsent(k2, ...)` inside the mapping function of `map.computeIfAbsent(k1, ...)` on the same `ConcurrentHashMap`: if `k1` and `k2` hash to the same bin (or trigger resize), the thread can **deadlock/livelock** on the bucket reservation node."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Compound check-then-act (`if (!containsKey) put`) is NOT atomic even on ConcurrentHashMap—always use `putIfAbsent`, `computeIfAbsent`, or `merge`."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "ConcurrentHashMap across Java releases:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Follow-ups interviewers ask:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**CAS empty slot, lock only the collided bucket.** Java 7 locked 16 aisles (`Segment`); Java 8 locks only the specific shelf (`Node`) and uses CAS when the shelf is empty."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Java 21 Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "chm-atomic-demo",
+        "title": "Thread-Safe Atomic Counting with ConcurrentHashMap.merge() (Java 21)",
+        "language": "java",
+        "filename": "ConcurrentMapDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.Executors;\n\npublic class ConcurrentMapDemo {\n    public static void main(String[] args) throws Exception {\n        var counts = new ConcurrentHashMap<String, Integer>();\n        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {\n            for (int i = 0; i < 100; i++) {\n                pool.submit(() -> counts.merge(\"requests\", 1, Integer::sum));\n            }\n        }\n        System.out.println(\"Total requests: \" + counts.get(\"requests\"));\n    }\n}",
+        "expectedOutput": "Total requests: 100"
+      }
+    ],
+    "compareTable": {
+      "title": "ConcurrentHashMap: Java 7 vs Java 8+",
+      "columns": ["Aspect", "Java 7", "Java 8+"],
+      "rows": [
+        ["Locking Strategy", "Segment array (extends ReentrantLock)", "CAS on empty bin + synchronized on bin head Node"],
+        ["Default Concurrency", "Fixed 16 Segments", "Scales dynamically with table capacity"],
+        ["Reads (get)", "Lock-free volatile reads (fallback lock on rare nulls)", "Completely lock-free volatile reads"],
+        ["Size Calculation", "Sum segment counts twice (retry), then lock all", "Striped baseCount + CounterCell[] (LongAdder style)"],
+        ["Collision Structure", "Linked list only", "Linked list -> Red-Black TreeBin (at 8, cap >= 64)"],
+        ["Resize", "Per-segment independent rehash", "Cooperative multi-thread transfer via ForwardingNode"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Calling get() then put() instead of compute/merge",
+        "explanation": "Individual operations are thread-safe, but check-then-act across two calls has a race window. Use merge() or computeIfAbsent()."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8+", "note": "Replaced Segments with CAS + synchronized bin head + TreeBin + cooperative ForwardingNode resize." },
+      { "ecosystem": "Java 21+", "note": "Keep computeIfAbsent lambdas non-blocking (avoid I/O inside synchronized bin locks, especially with virtual threads on Java < 24)." }
+    ],
+    "followUps": [
+      { "question": "Why does Java 8 ConcurrentHashMap use synchronized instead of ReentrantLock on bin heads?", "answer": "synchronized has lower per-node memory footprint (no extra Lock object allocation per bucket) and benefits from JVM lock coarsening/thin-lock optimizations." },
+      { "question": "How does ConcurrentHashMap.size() stay fast without a global lock?", "answer": "It uses a LongAdder-style striped counter (baseCount + CounterCell[]) updated via CAS to eliminate single-variable contention." },
+      { "question": "Are ConcurrentHashMap iterators fail-fast or weakly consistent?", "answer": "Weakly consistent: they never throw ConcurrentModificationException and reflect some (not necessarily all) updates made after iterator creation." }
+    ],
+    "references": [
+      { "title": "Java 21 ConcurrentHashMap Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "chm-put-flow",
+        "kind": "flow",
+        "title": "ConcurrentHashMap Java 8+ putVal() flow",
+        "direction": "LR",
+        "nodes": [
+          { "id": "nullchk", "label": "Null check", "sublabel": "reject null k/v", "shape": "rounded", "tone": "danger" },
+          { "id": "tabread", "label": "Volatile tabAt(i)", "sublabel": "read bucket head", "shape": "rounded", "tone": "compute" },
+          { "id": "isempty", "label": "Bin empty?", "shape": "diamond", "tone": "network" },
+          { "id": "cas", "label": "CAS Insert", "sublabel": "lock-free casTabAt", "shape": "rounded", "tone": "success" },
+          { "id": "ismoved", "label": "ForwardingNode?", "sublabel": "hash == MOVED", "shape": "diamond", "tone": "warning" },
+          { "id": "help", "label": "helpTransfer()", "sublabel": "assist resize", "shape": "rounded", "tone": "warning" },
+          { "id": "sync", "label": "synchronized(head)", "sublabel": "lock 1 bucket only", "shape": "rounded", "tone": "memory" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "nullchk", "to": "tabread" },
+          { "id": "e2", "from": "tabread", "to": "isempty" },
+          { "id": "e3", "from": "isempty", "to": "cas", "label": "yes" },
+          { "id": "e4", "from": "isempty", "to": "ismoved", "label": "no" },
+          { "id": "e5", "from": "ismoved", "to": "help", "label": "MOVED" },
+          { "id": "e6", "from": "ismoved", "to": "sync", "label": "normal bin" },
+          { "id": "e7", "from": "help", "to": "tabread", "label": "retry", "style": "dashed" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Reject nulls & read bin", "narration": "Reject null keys/values immediately, spread hash, and read bucket head with volatile semantics.", "highlight": ["nullchk", "tabread", "e1", "e2"] },
+          { "id": "s2", "title": "Lock-free CAS on empty bin", "narration": "If bucket is empty, attempt atomic CAS to place the new Node with zero locking.", "highlight": ["isempty", "cas", "e3"] },
+          { "id": "s3", "title": "Cooperative resize", "narration": "If a ForwardingNode (MOVED) is seen, the thread helps migrate buckets to the new table, then retries.", "highlight": ["isempty", "ismoved", "help", "e4", "e5", "e7"] },
+          { "id": "s4", "title": "Per-bin synchronized", "narration": "On normal collision, lock only that single bucket head Node and insert/update (or treeify).", "highlight": ["ismoved", "sync", "e6"] }
+        ]
+      }
+    ]
+  }
+]

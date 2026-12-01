@@ -1,0 +1,106 @@
+[
+  {
+    "id": "BOOT-003",
+    "topicId": "BOOT",
+    "slug": "how-does-auto-configuration-work-and-how-do-you-override-or-exclude-it",
+    "originalText": "How does auto-configuration work, and how do you override or exclude it?",
+    "question": "How does Spring Boot 3 auto-configuration work, and how do you inspect, override, or exclude it?",
+    "correctionNote": null,
+    "aliases": ["spring boot autoconfiguration", "autoconfiguration.imports", "conditionalonmissingbean"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "@EnableAutoConfiguration loads candidate classes from AutoConfiguration.imports and evaluates @Conditional* rules, backing off cleanly when you define your own @Bean.",
+      "answer": "In Spring Boot 3, @SpringBootApplication includes @EnableAutoConfiguration, which uses AutoConfigurationImportSelector to load candidate configuration classes listed in META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports across all starter JARs (replacing the removed spring.factories mechanism from Boot 2). Each @AutoConfiguration class is guarded by @Conditional annotations—such as @ConditionalOnClass (is Tomcat/Jackson on the classpath?), @ConditionalOnProperty, and @ConditionalOnMissingBean (did the user already define this bean?). Because user @Bean definitions register first, auto-configuration backs off automatically when you override a bean. You can also exclude classes via @SpringBootApplication(exclude = ...) or spring.autoconfigure.exclude, and inspect every match/miss by launching with --debug.",
+      "keyPoints": [
+        "META-INF/spring/...AutoConfiguration.imports (Boot 3+)",
+        "@ConditionalOnClass, @ConditionalOnProperty, @ConditionalOnMissingBean",
+        "Auto-config runs after user @Configuration so user @Beans win",
+        "Exclude via exclude= or spring.autoconfigure.exclude",
+        "Run with --debug to print ConditionEvaluationReport"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why Auto-Configuration Eliminates XML & Boilerplate", "markdown": "Traditional Spring required wiring `DataSource`, `EntityManagerFactory`, `DispatcherServlet`, and `ObjectMapper` by hand. Auto-configuration infers sensible defaults from classpath JARs and `application.yml` while letting any developer override a single `@Bean` effortlessly." },
+        {
+          "key": "howItWorks",
+          "title": "Auto-Configuration Evaluation Flow",
+          "markdown": "Trace what happens during `ApplicationContext` refresh:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Read AutoConfiguration.imports", "detail": "@EnableAutoConfiguration loads candidate classes from META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Evaluate @ConditionalOnClass", "detail": "Fast bytecode-metadata check: skip config if required dependency (e.g. DataSource, KafkaTemplate) is not on classpath." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Check user @Bean overrides", "detail": "@ConditionalOnMissingBean checks if your own @Configuration already registered that bean type; if yes, auto-config backs off." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Register default bean & bind properties", "detail": "If all conditions pass, register the default @Bean wired with @ConfigurationProperties." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Follow the decision flow inside Spring Boot 3's `AutoConfigurationImportSelector`.", "diagramIds": ["boot-autoconfig-flow"] },
+        { "key": "code", "title": "Overriding & Excluding Auto-Configuration", "markdown": "Example `@SpringBootApplication(exclude = ...)` and custom `@Bean` override:" },
+        { "key": "realWorld", "title": "Debugging Unexpected Beans with --debug", "markdown": "Passing `--debug` (or setting `debug=true`) outputs the **ConditionEvaluationReport** at startup, listing *Positive matches* and *Negative matches* with the exact reason a bean was or wasn't created." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Remember that `spring.factories` for auto-configuration was deprecated in Boot 2.7 and **removed in Boot 3.0**." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "Boot 2 -> Boot 3 -> Boot 4:" },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**Imports -> Classpath check -> Property check -> Missing-Bean check -> Register default.**" },
+        { "key": "references", "title": "Official References", "markdown": "Verified against Spring Boot 3.x docs:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "boot-autoconfig-override",
+        "title": "Excluding & Overriding Auto-Configuration (Spring Boot 3.x)",
+        "language": "java",
+        "filename": "CustomBootApp.java",
+        "runnableStandalone": false,
+        "code": "import org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;\nimport org.springframework.context.annotation.Bean;\nimport com.fasterxml.jackson.databind.ObjectMapper;\n\n@SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })\npublic class CustomBootApp {\n    @Bean // Causes JacksonAutoConfiguration's @ConditionalOnMissingBean to back off\n    public ObjectMapper customObjectMapper() {\n        return new ObjectMapper().findAndRegisterModules();\n    }\n}",
+        "expectedOutput": "DataSourceAutoConfiguration excluded; Jackson uses customObjectMapper bean"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      { "title": "Trap: Putting @EnableAutoConfiguration classes in spring.factories in Boot 3", "explanation": "Boot 3 ignores EnableAutoConfiguration keys in META-INF/spring.factories; always list @AutoConfiguration classes in META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Spring Boot 2.7 -> 3.0", "note": "Introduced @AutoConfiguration annotation and AutoConfiguration.imports file; removed spring.factories support for auto-config." },
+      { "ecosystem": "Spring Boot 4", "note": "Continues modular @AutoConfiguration with faster AOT condition evaluation." }
+    ],
+    "followUps": [
+      { "question": "How does @ConditionalOnClass work without throwing ClassNotFoundException?", "answer": "Spring uses ASM bytecode reading on class metadata rather than Class.forName(), so missing classes evaluate cleanly to false." },
+      { "question": "How do you disable an auto-configuration without recompiling?", "answer": "Set spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration in application.properties/YAML or env vars." },
+      { "question": "Why does Spring Boot order @AutoConfiguration classes after user @Configuration?", "answer": "So @ConditionalOnMissingBean sees all user-defined @Beans before deciding whether to register defaults." }
+    ],
+    "references": [
+      { "title": "Spring Boot Reference: Auto-configuration", "url": "https://docs.spring.io/spring-boot/reference/using/auto-configuration.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "boot-autoconfig-flow",
+        "kind": "flow",
+        "title": "Spring Boot 3 Auto-Configuration Flow",
+        "direction": "LR",
+        "nodes": [
+          { "id": "imp", "label": "AutoConfiguration.imports", "sublabel": "META-INF/spring/", "shape": "doc", "tone": "compute" },
+          { "id": "cls", "label": "@ConditionalOnClass?", "shape": "diamond", "tone": "network" },
+          { "id": "miss", "label": "@ConditionalOnMissingBean?", "shape": "diamond", "tone": "memory" },
+          { "id": "skip", "label": "Skip / Back Off", "shape": "rounded", "tone": "neutral" },
+          { "id": "reg", "label": "Register Default @Bean", "sublabel": "+ @ConfigurationProperties", "shape": "rounded", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "imp", "to": "cls", "label": "load candidates" },
+          { "id": "e2", "from": "cls", "to": "skip", "label": "absent" },
+          { "id": "e3", "from": "cls", "to": "miss", "label": "on classpath" },
+          { "id": "e4", "from": "miss", "to": "skip", "label": "user bean exists" },
+          { "id": "e5", "from": "miss", "to": "reg", "label": "missing" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Load imports", "narration": "AutoConfigurationImportSelector reads candidate classes from AutoConfiguration.imports.", "highlight": ["imp", "e1"] },
+          { "id": "s2", "title": "Check classpath", "narration": "@ConditionalOnClass skips configurations whose library JARs are not on the classpath.", "highlight": ["cls", "skip", "e2", "e3"] },
+          { "id": "s3", "title": "Check user overrides", "narration": "@ConditionalOnMissingBean backs off if your application already defined a matching @Bean.", "highlight": ["miss", "skip", "e4"] },
+          { "id": "s4", "title": "Register default bean", "narration": "If all conditions pass, Spring registers the default @Bean bound to application.yml properties.", "highlight": ["miss", "reg", "e5"] }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,500 @@
+[
+  {
+    "id": "CON-003",
+    "topicId": "CON",
+    "slug": "explain-the-thread-lifecycle-and-its-states",
+    "originalText": "Explain the thread lifecycle and its states.",
+    "question": "Explain the Java thread lifecycle and the exact six values of Thread.State.",
+    "correctionNote": "Thread.State has exactly six states: NEW, RUNNABLE, BLOCKED, WAITING, TIMED_WAITING, and TERMINATED. 'Running' is not a separate JVM state; it is part of RUNNABLE.",
+    "aliases": ["java thread lifecycle", "thread states in java", "blocked vs waiting"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U43"],
+    "shortAnswer": {
+      "oneLiner": "A Java thread moves across six Thread.State values: NEW, RUNNABLE, BLOCKED, WAITING, TIMED_WAITING, and TERMINATED.",
+      "answer": "In Java, Thread.State defines exactly six states—there is no separate 'Running' state. A newly instantiated Thread is NEW until start() is called, which moves it to RUNNABLE (meaning either currently executing on CPU or ready for the OS scheduler). If it tries to enter a synchronized block held by another thread, it becomes BLOCKED. Calling Object.wait(), Thread.join(), or LockSupport.park() puts it into WAITING until notified or unparked. Calling sleep(ms), wait(ms), or join(ms) puts it into TIMED_WAITING until timeout or signal. Once run() returns or throws an uncaught exception, the thread reaches TERMINATED and cannot be restarted.",
+      "keyPoints": [
+        "Exact 6 Thread.State values (no separate RUNNING state)",
+        "NEW -> start() -> RUNNABLE",
+        "BLOCKED = waiting to acquire a synchronized monitor",
+        "WAITING vs TIMED_WAITING (wait/join/park vs sleep/timed wait)",
+        "TERMINATED is final (cannot call start() twice)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why the JVM Combines Ready and Running into RUNNABLE",
+          "markdown": "Thread scheduling is delegated to the OS kernel (for platform threads) or carrier scheduler (for virtual threads). Because a thread can be preempted in microseconds without notifying the JVM, `Thread.State.RUNNABLE` intentionally covers both 'queued to run' and 'actively executing on a CPU core'."
+        },
+        {
+          "key": "howItWorks",
+          "title": "State Transitions Step by Step",
+          "markdown": "Follow the transitions shown in the state machine diagram:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "NEW -> RUNNABLE", "detail": "new Thread(task) starts in NEW; calling start() allocates OS/virtual thread stack and enters RUNNABLE." },
+            { "stepNumber": 2, "stepId": "s2", "title": "RUNNABLE <-> BLOCKED", "detail": "Entering a contended synchronized monitor moves the thread to BLOCKED until the monitor is released." },
+            { "stepNumber": 3, "stepId": "s3", "title": "RUNNABLE <-> WAITING", "detail": "wait(), join(), or LockSupport.park() moves to WAITING; notify()/notifyAll()/unpark() returns it to RUNNABLE (re-acquiring monitor if wait)." },
+            { "stepNumber": 4, "stepId": "s4", "title": "RUNNABLE <-> TIMED_WAITING", "detail": "sleep(ms), wait(ms), or tryLock(timeout) enters TIMED_WAITING until timeout or wakeup." },
+            { "stepNumber": 5, "stepId": "s5", "title": "RUNNABLE -> TERMINATED", "detail": "Completing run() (or uncaught exception) enters TERMINATED permanently." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Step through the `state` diagram to see every transition edge between the six `Thread.State` values.",
+          "diagramIds": ["thread-lifecycle-state"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 State Observation",
+          "markdown": "Observing `NEW`, `TIMED_WAITING`, and `TERMINATED` on a real Java 21 thread:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Reading Thread Dumps in Production",
+          "markdown": "In `jstack` or JFR thread dumps, `BLOCKED` threads point to `synchronized` lock contention (such as a hot cache or logger lock), whereas `WAITING (parking)` usually points to `ThreadPoolExecutor` idle workers or `BlockingQueue.take()`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Watch out for the 'Running state' myth and calling `run()` instead of `start()`."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Platform threads vs Java 21 virtual threads:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**N-R-B-W-TW-T**: **N**ewborn **R**uns, **B**locks on locks, **W**aits on signals, **T**ime-**W**aits on clocks, **T**erminates."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Java 21 Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "thread-state-demo",
+        "title": "Inspecting Thread.State Transitions (Java 21)",
+        "language": "java",
+        "filename": "ThreadStateDemo.java",
+        "runnableStandalone": true,
+        "code": "public class ThreadStateDemo {\n    public static void main(String[] args) throws InterruptedException {\n        Thread worker = new Thread(() -> {\n            try { Thread.sleep(120); } catch (InterruptedException ignored) {}\n        });\n        System.out.println(\"Before start: \" + worker.getState());\n        worker.start();\n        Thread.sleep(30);\n        System.out.println(\"During sleep: \" + worker.getState());\n        worker.join();\n        System.out.println(\"After join:   \" + worker.getState());\n    }\n}",
+        "expectedOutput": "Before start: NEW\nDuring sleep: TIMED_WAITING\nAfter join:   TERMINATED"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Listing 'RUNNING' as a 7th Thread.State",
+        "explanation": "Thread.State is an enum with strictly 6 constants: NEW, RUNNABLE, BLOCKED, WAITING, TIMED_WAITING, TERMINATED."
+      },
+      {
+        "title": "Trap: Calling thread.run() directly instead of thread.start()",
+        "explanation": "Calling run() executes synchronously on the caller's thread without starting a new thread or transitioning out of NEW."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 5+", "note": "Thread.State enum introduced cleanly in java.lang.Thread.State." },
+      { "ecosystem": "Java 21+", "note": "Virtual threads share the same Thread.State values; BLOCKED/WAITING unmounts the virtual thread from its carrier OS thread (with synchronized pinning resolved in Java 24 JEP 491)." }
+    ],
+    "followUps": [
+      { "question": "What is the difference between BLOCKED and WAITING?", "answer": "BLOCKED specifically means waiting to enter a synchronized monitor lock. WAITING means waiting indefinitely for another thread's signal via wait(), join(), or LockSupport.park()." },
+      { "question": "What happens if you call start() twice on the same Thread?", "answer": "The JVM throws IllegalThreadStateException—even after the thread has TERMINATED." },
+      { "question": "Which state is a thread waiting on ReentrantLock.lock() in?", "answer": "WAITING (or TIMED_WAITING for tryLock(timeout)), because ReentrantLock uses AbstractQueuedSynchronizer + LockSupport.park() rather than JVM monitor locks." }
+    ],
+    "references": [
+      { "title": "Java 21 Thread.State Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.State.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "thread-lifecycle-state",
+        "kind": "state",
+        "title": "Java Thread.State Lifecycle",
+        "direction": "LR",
+        "nodes": [
+          { "id": "new", "label": "NEW", "sublabel": "new Thread()", "shape": "rounded", "tone": "neutral" },
+          { "id": "run", "label": "RUNNABLE", "sublabel": "ready or on CPU", "shape": "rounded", "tone": "success" },
+          { "id": "blk", "label": "BLOCKED", "sublabel": "awaiting monitor", "shape": "rounded", "tone": "danger" },
+          { "id": "wait", "label": "WAITING", "sublabel": "wait() · join() · park()", "shape": "rounded", "tone": "warning" },
+          { "id": "twait", "label": "TIMED_WAITING", "sublabel": "sleep(ms) · wait(ms)", "shape": "rounded", "tone": "network" },
+          { "id": "term", "label": "TERMINATED", "sublabel": "run() finished", "shape": "end", "tone": "external" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "new", "to": "run", "label": "start()" },
+          { "id": "e2", "from": "run", "to": "blk", "label": "contended sync" },
+          { "id": "e3", "from": "blk", "to": "run", "label": "lock acquired", "style": "dashed" },
+          { "id": "e4", "from": "run", "to": "wait", "label": "wait / park" },
+          { "id": "e5", "from": "wait", "to": "run", "label": "notify / unpark", "style": "dashed" },
+          { "id": "e6", "from": "run", "to": "twait", "label": "sleep(ms)" },
+          { "id": "e7", "from": "twait", "to": "run", "label": "timeout", "style": "dashed" },
+          { "id": "e8", "from": "run", "to": "term", "label": "exit run()" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Start thread", "narration": "A Thread begins in NEW and transitions to RUNNABLE when start() is invoked.", "highlight": ["new", "run", "e1"] },
+          { "id": "s2", "title": "Monitor contention", "narration": "If another thread holds a synchronized monitor, the thread enters BLOCKED until acquired.", "highlight": ["run", "blk", "e2", "e3"] },
+          { "id": "s3", "title": "Indefinite wait", "narration": "Calling wait(), join(), or park() puts the thread in WAITING until notified or unparked.", "highlight": ["run", "wait", "e4", "e5"] },
+          { "id": "s4", "title": "Timed wait", "narration": "sleep(ms) or timed wait/join moves to TIMED_WAITING until the clock expires.", "highlight": ["run", "twait", "e6", "e7"] },
+          { "id": "s5", "title": "Termination", "narration": "Once run() completes or throws uncaught, the thread enters TERMINATED permanently.", "highlight": ["run", "term", "e8"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CON-010",
+    "topicId": "CON",
+    "slug": "executorservice-and-thread-pools-how-threadpoolexecutor-handles-a-submitted-task-core-size-queue-max-size-rejection-policy",
+    "originalText": "ExecutorService and thread pools: how ThreadPoolExecutor handles a submitted task (core size, queue, max size, rejection policy).",
+    "question": "How does ThreadPoolExecutor route a submitted task across corePoolSize, workQueue, maximumPoolSize, and RejectedExecutionHandler?",
+    "correctionNote": null,
+    "aliases": ["threadpoolexecutor flow", "corepoolsize vs maxpoolsize", "executorservice rejection policy"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U40"],
+    "shortAnswer": {
+      "oneLiner": "ThreadPoolExecutor fills core threads first, then enqueues into workQueue, then spawns up to maxPoolSize only when the queue is full, before rejecting.",
+      "answer": "When you submit a Runnable or Callable to ThreadPoolExecutor, it follows a strict four-step decision order. First, if fewer than corePoolSize threads are running, it creates a new core worker immediately—even if existing core threads are idle. Second, once corePoolSize is reached, it tries to place the task into workQueue. Third, only if the queue is full (bounded queue) and fewer than maximumPoolSize threads exist does it spawn extra non-core threads (which terminate after keepAliveTime when idle). Fourth, if both the queue is full and maximumPoolSize is reached, it invokes the RejectedExecutionHandler (AbortPolicy, CallerRunsPolicy, DiscardPolicy, or DiscardOldestPolicy). That is why Executors.newFixedThreadPool is dangerous under bursts: its unbounded LinkedBlockingQueue never fills, so maximumPoolSize is never reached and memory can OOM.",
+      "keyPoints": [
+        "1. < corePoolSize -> spawn core worker",
+        "2. >= corePoolSize -> offer to workQueue",
+        "3. Queue full & < maximumPoolSize -> spawn extra worker",
+        "4. Queue full & at max -> RejectedExecutionHandler",
+        "Unbounded queue pitfall in Executors factory methods"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why ThreadPoolExecutor Queues Before Scaling to Max",
+          "markdown": "Spawning OS threads is expensive (~1 MB stack per thread plus kernel scheduling overhead). `ThreadPoolExecutor` intentionally buffers normal spikes in a queue before creating temporary extra threads, and only scales to `maximumPoolSize` when the bounded queue saturates."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Task Submission Decision Flow",
+          "markdown": "Follow the exact branches in `ThreadPoolExecutor.execute(Runnable)`: ",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Check corePoolSize", "detail": "If workerCount < corePoolSize, addWorker(command, true) immediately creates a new core thread." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Enqueue in workQueue", "detail": "Else call workQueue.offer(command). If accepted, double-check pool is still running and has a worker." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Scale to maximumPoolSize", "detail": "If workQueue.offer() returns false (bounded queue is full), call addWorker(command, false) up to maximumPoolSize." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Invoke Rejection Policy", "detail": "If maximumPoolSize is also full (or pool is shutting down), delegate to RejectedExecutionHandler." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Animate the four decision diamonds in `ThreadPoolExecutor.execute()` to verify why `maximumPoolSize` only triggers *after* the queue fills.",
+          "diagramIds": ["threadpool-submit-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Bounded Pool + CallerRunsPolicy",
+          "markdown": "Configuring a production-safe bounded `ThreadPoolExecutor`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Why Tomcat & Production Services Use Bounded Queues",
+          "markdown": "Avoid `Executors.newFixedThreadPool` (unbounded `LinkedBlockingQueue` -> OOM risk) and `Executors.newCachedThreadPool` (`Integer.MAX_VALUE` threads -> thread explosion). Explicitly configure `ThreadPoolExecutor` with a bounded `ArrayBlockingQueue` and `CallerRunsPolicy` (natural backpressure) plus graceful `shutdown()` / `awaitTermination()`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Many candidates mistakenly assume `ThreadPoolExecutor` scales to `maximumPoolSize` *before* queueing!"
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "ExecutorService improvements in modern Java:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Core -> Queue -> Max -> Reject.** Never Queue-last! If your queue is infinite, Max never wakes up."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Java 21 Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "tpe-bounded-demo",
+        "title": "Bounded ThreadPoolExecutor with CallerRunsPolicy (Java 21)",
+        "language": "java",
+        "filename": "ThreadPoolDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.concurrent.*;\n\npublic class ThreadPoolDemo {\n    public static void main(String[] args) throws InterruptedException {\n        try (var pool = new ThreadPoolExecutor(\n                2, 4, 30, TimeUnit.SECONDS,\n                new ArrayBlockingQueue<>(2),\n                new ThreadPoolExecutor.CallerRunsPolicy())) {\n            for (int i = 1; i <= 6; i++) {\n                int taskId = i;\n                pool.execute(() -> System.out.println(\"Task \" + taskId + \" on \" + Thread.currentThread().getName()));\n            }\n        }\n    }\n}",
+        "expectedOutput": "Task 1 on pool-1-thread-1\nTask 2 on pool-1-thread-2\n..."
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Thinking maxPoolSize triggers when core threads are busy",
+        "explanation": "ThreadPoolExecutor enqueues first! Non-core threads only spawn when workQueue.offer() fails because a bounded queue is full."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 19+", "note": "ExecutorService now implements AutoCloseable (so try-with-resources awaits termination automatically)." },
+      { "ecosystem": "Java 21+", "note": "For blocking I/O tasks, prefer Executors.newVirtualThreadPerTaskExecutor() over sizing large platform thread pools." }
+    ],
+    "followUps": [
+      { "question": "What are the 4 built-in RejectedExecutionHandler policies?", "answer": "AbortPolicy (default, throws RejectedExecutionException), CallerRunsPolicy (runs task on submitting thread for backpressure), DiscardPolicy (silently drops), and DiscardOldestPolicy (drops head of queue and retries)." },
+      { "question": "How do you size a CPU-bound vs I/O-bound platform thread pool?", "answer": "CPU-bound: roughly CPU cores (+1). I/O-bound: cores * (1 + waitTime/computeTime), or switch to Java 21 virtual threads instead of pooling." },
+      { "question": "What does shutdown() vs shutdownNow() do?", "answer": "shutdown() stops accepting new tasks and finishes queued ones; shutdownNow() attempts to interrupt active workers and returns waiting queued tasks." }
+    ],
+    "references": [
+      { "title": "Java 21 ThreadPoolExecutor Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "threadpool-submit-flow",
+        "kind": "flow",
+        "title": "ThreadPoolExecutor.execute() routing",
+        "direction": "LR",
+        "nodes": [
+          { "id": "sub", "label": "execute(task)", "shape": "start", "tone": "neutral" },
+          { "id": "c1", "label": "workers < core?", "shape": "diamond", "tone": "compute" },
+          { "id": "addc", "label": "Spawn Core Worker", "shape": "rounded", "tone": "success" },
+          { "id": "c2", "label": "Queue accepts?", "sublabel": "workQueue.offer()", "shape": "diamond", "tone": "storage" },
+          { "id": "q", "label": "Buffered in Queue", "shape": "cylinder", "tone": "storage" },
+          { "id": "c3", "label": "workers < max?", "shape": "diamond", "tone": "warning" },
+          { "id": "addm", "label": "Spawn Max Worker", "shape": "rounded", "tone": "warning" },
+          { "id": "rej", "label": "Rejection Policy", "sublabel": "Abort / CallerRuns", "shape": "rounded", "tone": "danger" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "sub", "to": "c1" },
+          { "id": "e2", "from": "c1", "to": "addc", "label": "yes" },
+          { "id": "e3", "from": "c1", "to": "c2", "label": "no" },
+          { "id": "e4", "from": "c2", "to": "q", "label": "yes" },
+          { "id": "e5", "from": "c2", "to": "c3", "label": "queue full" },
+          { "id": "e6", "from": "c3", "to": "addm", "label": "yes" },
+          { "id": "e7", "from": "c3", "to": "rej", "label": "no" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Check corePoolSize", "narration": "If active workers < corePoolSize, immediately spawn a new core worker.", "highlight": ["sub", "c1", "addc", "e1", "e2"] },
+          { "id": "s2", "title": "Offer to workQueue", "narration": "Once core threads are full, attempt to enqueue the task into workQueue.", "highlight": ["c1", "c2", "q", "e3", "e4"] },
+          { "id": "s3", "title": "Scale up to maximumPoolSize", "narration": "Only when a bounded queue is full does the pool spawn temporary workers up to maximumPoolSize.", "highlight": ["c2", "c3", "addm", "e5", "e6"] },
+          { "id": "s4", "title": "Reject when saturated", "narration": "If queue is full and workers == maximumPoolSize, RejectedExecutionHandler runs.", "highlight": ["c3", "rej", "e7"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CON-017",
+    "topicId": "CON",
+    "slug": "virtual-threads-project-loom-vs-platform-threads-how-they-work-pinning-and-when-to-use-them",
+    "originalText": "Virtual threads (Project Loom) vs platform threads: how they work, pinning, and when to use them.",
+    "question": "How do Java 21 virtual threads work compared to platform threads, what is pinning, and when should you use them?",
+    "correctionNote": null,
+    "aliases": ["project loom virtual threads", "virtual vs platform threads", "virtual thread pinning jep 491"],
+    "level": "S",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Virtual threads are lightweight JVM-managed threads mounted onto a ForkJoinPool of carrier OS threads that unmount cleanly on blocking I/O.",
+      "answer": "Platform threads wrap 1:1 OS kernel threads (~1 MB stack each), capping concurrency at a few thousand threads. Virtual threads (finalized in Java 21, JEP 444) are lightweight JVM-managed threads with growable heap-allocated stack chunks, allowing millions of concurrent tasks. The JVM schedules virtual threads onto a small ForkJoinPool of carrier platform threads. Whenever a virtual thread hits a blocking I/O call or LockSupport.park(), the JVM unmounts its stack chunk to the heap and frees the carrier thread to run another virtual thread. On Java 21–23, blocking inside a synchronized block pinned the virtual thread to its carrier—fixed in Java 24 (JEP 491). Never pool virtual threads, and use them for high-concurrency blocking I/O rather than CPU-bound work.",
+      "keyPoints": [
+        "1:1 OS thread vs M:N JVM scheduling on carrier ForkJoinPool",
+        "Mount/unmount stack chunks on blocking I/O",
+        "Pinning inside synchronized fixed in Java 24 (JEP 491)",
+        "Never pool virtual threads (create one per task)",
+        "Enable in Spring Boot 3.2+ via spring.threads.virtual.enabled=true"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Virtual Threads Solve the Thread-Per-Request Bottleneck",
+          "markdown": "Classic thread-per-request servers waste 99% of OS thread memory while waiting on database queries and HTTP calls. Reactive frameworks fixed throughput at the cost of callback complexity and unreadable stack traces. Virtual threads restore simple, blocking synchronous code with reactive-level I/O scalability."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Mounting and Unmounting on Carrier Threads",
+          "markdown": "Trace how the JVM schedules virtual threads onto carrier OS threads:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Spawn per-task virtual thread", "detail": "Thread.ofVirtual().start(task) or Executors.newVirtualThreadPerTaskExecutor() creates a cheap VirtualThread object." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Mount onto carrier thread", "detail": "The ForkJoinPool FIFO scheduler mounts the virtual thread onto an available carrier platform thread." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Unmount on blocking I/O", "detail": "On socket read, JDBC call, or sleep, the JVM copies stack frames into a heap continuation chunk and frees the carrier." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Remount when I/O completes", "detail": "When the OS signals I/O readiness, the continuation is resubmitted to the ForkJoinPool to resume on any carrier." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Explore the **M:N Carrier Architecture** diagram and the **Platform vs Virtual Thread** comparison.",
+          "diagramIds": ["virtual-threads-arch", "platform-vs-virtual"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Virtual Thread Executor",
+          "markdown": "Running 1,000 concurrent blocking tasks with `newVirtualThreadPerTaskExecutor()`:"
+        },
+        {
+          "key": "comparison",
+          "title": "Platform Threads vs Virtual Threads",
+          "markdown": "Key trade-offs:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Spring Boot 3.2+ Integration",
+          "markdown": "Setting `spring.threads.virtual.enabled=true` in Spring Boot 3.2+ switches Tomcat/Jetty request handling and `@Async` executors to virtual threads automatically."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Pinning",
+          "markdown": "Avoid pooling virtual threads, avoid heavy `ThreadLocal` allocations per virtual thread, and guard against pinning on JDK 21–23."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Project Loom milestones:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common senior follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Waiters (Carriers) vs Tables (Virtual Threads).** 8 waiters don't stand frozen at 8 tables while soup simmers—they walk away (unmount) and serve other tables until the kitchen bell rings."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against OpenJDK JEPs:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "virtual-threads-demo",
+        "title": "1,000 Concurrent Virtual Threads (Java 21)",
+        "language": "java",
+        "filename": "VirtualThreadsDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.time.Duration;\nimport java.util.concurrent.Executors;\n\npublic class VirtualThreadsDemo {\n    public static void main(String[] args) {\n        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {\n            for (int i = 0; i < 1_000; i++) {\n                executor.submit(() -> {\n                    Thread.sleep(Duration.ofMillis(50)); // unmounts carrier!\n                    return 1;\n                });\n            }\n        }\n        System.out.println(\"Completed 1,000 virtual tasks!\");\n    }\n}",
+        "expectedOutput": "Completed 1,000 virtual tasks!"
+      }
+    ],
+    "compareTable": {
+      "title": "Platform Threads vs Virtual Threads",
+      "columns": ["Dimension", "Platform Thread", "Virtual Thread (Java 21+)"],
+      "rows": [
+        ["OS Mapping", "1:1 with OS kernel thread", "M:N scheduled on ForkJoinPool carrier threads"],
+        ["Memory Footprint", "~1 MB reserved native stack", "Few hundred bytes initially; dynamic heap stack chunks"],
+        ["Max Practical Count", "Thousands", "Millions"],
+        ["Blocking Behavior", "Blocks underlying OS thread", "Unmounts continuation; carrier runs other work"],
+        ["Pooling", "Must pool (expensive to create)", "Never pool; create fresh per task + use Semaphore for rate limits"],
+        ["Best Workload", "CPU-bound computation", "High-concurrency blocking I/O (HTTP, DB, gRPC)"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Putting virtual threads inside a fixed-size ThreadPoolExecutor",
+        "explanation": "Virtual threads are cheap to create per task; pooling them defeats unbounded task concurrency. Use a Semaphore if you need to limit downstream DB connections."
+      },
+      {
+        "title": "Trap: Blocking inside synchronized on JDK 21",
+        "explanation": "On JDK 21–23, synchronized pins the virtual thread to its carrier thread; replace with ReentrantLock for I/O-heavy critical sections, or upgrade to JDK 24+ (JEP 491) which removes synchronized pinning."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 21 LTS", "note": "Virtual threads finalized (JEP 444); synchronized blocks still pin carriers." },
+      { "ecosystem": "Java 24 / 25 LTS", "note": "JEP 491 lets virtual threads unmount even inside synchronized blocks; ScopedValue finalized (JEP 506) as a lightweight replacement for ThreadLocal." }
+    ],
+    "followUps": [
+      { "question": "Do virtual threads make CPU-bound code faster?", "answer": "No. CPU throughput is still bounded by physical CPU cores; virtual threads only raise concurrency and throughput for I/O-bound waiting." },
+      { "question": "How do you throttle downstream database calls with virtual threads?", "answer": "Use a Semaphore (e.g. new Semaphore(50)) instead of a thread pool." },
+      { "question": "Why prefer ScopedValue over ThreadLocal with virtual threads?", "answer": "With millions of virtual threads, mutable ThreadLocals consume excessive memory; ScopedValue is immutable and scoped to a dynamic call frame." }
+    ],
+    "references": [
+      { "title": "JEP 444: Virtual Threads", "url": "https://openjdk.org/jeps/444" },
+      { "title": "JEP 491: Synchronize Virtual Threads without Pinning", "url": "https://openjdk.org/jeps/491" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "virtual-threads-arch",
+        "kind": "architecture",
+        "title": "Virtual Thread M:N Carrier Scheduling",
+        "direction": "LR",
+        "groups": [
+          { "id": "vt", "label": "Virtual Threads (Millions)", "tone": "compute" },
+          { "id": "fjp", "label": "JVM ForkJoinPool Carriers", "tone": "success" },
+          { "id": "os", "label": "OS Kernel & Heap", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "vt1", "label": "VirtualThread #1", "sublabel": "active HTTP call", "shape": "rounded", "group": "vt", "tone": "compute" },
+          { "id": "vt2", "label": "VirtualThread #2", "sublabel": "waiting on JDBC", "shape": "rounded", "group": "vt", "tone": "warning" },
+          { "id": "c1", "label": "Carrier Thread 1", "sublabel": "OS thread", "shape": "rounded", "group": "fjp", "tone": "success" },
+          { "id": "heap", "label": "Heap Continuation", "sublabel": "unmounted frames", "shape": "cylinder", "group": "os", "tone": "memory" },
+          { "id": "cpu", "label": "CPU Core", "shape": "cylinder", "group": "os", "tone": "external" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "vt1", "to": "c1", "label": "mount()" },
+          { "id": "e2", "from": "c1", "to": "cpu", "label": "execute" },
+          { "id": "e3", "from": "vt2", "to": "heap", "label": "unmount on I/O", "style": "dashed" },
+          { "id": "e4", "from": "heap", "to": "c1", "label": "remount ready", "style": "dotted" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Spawn virtual threads", "narration": "Each incoming request runs on its own lightweight VirtualThread.", "highlight": ["vt1", "vt2"] },
+          { "id": "s2", "title": "Mount on carrier", "narration": "The JVM mounts VirtualThread #1 onto Carrier Thread 1 to run on a CPU core.", "highlight": ["vt1", "c1", "cpu", "e1", "e2"] },
+          { "id": "s3", "title": "Unmount on blocking I/O", "narration": "When VirtualThread #2 blocks on I/O, its stack unmounts to a Heap continuation so the carrier is never idle.", "highlight": ["vt2", "heap", "e3"] },
+          { "id": "s4", "title": "Remount on completion", "narration": "Once I/O completes, the continuation remounts onto any free carrier thread.", "highlight": ["heap", "c1", "e4"] }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "platform-vs-virtual",
+        "kind": "compare",
+        "title": "Platform Thread vs Virtual Thread on I/O",
+        "direction": "LR",
+        "groups": [
+          { "id": "lane-plat", "label": "Platform Thread (1:1 OS)", "tone": "danger" },
+          { "id": "lane-virt", "label": "Virtual Thread (M:N JVM)", "tone": "success" }
+        ],
+        "nodes": [
+          { "id": "p1", "label": "Receive Request", "shape": "rounded", "group": "lane-plat", "tone": "compute" },
+          { "id": "p2", "label": "OS Thread Blocked", "sublabel": "1 MB stack idle", "shape": "rounded", "group": "lane-plat", "tone": "danger" },
+          { "id": "v1", "label": "Mount on Carrier", "shape": "rounded", "group": "lane-virt", "tone": "compute" },
+          { "id": "v2", "label": "Unmount to Heap", "sublabel": "carrier runs next task", "shape": "rounded", "group": "lane-virt", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "pe1", "from": "p1", "to": "p2", "label": "JDBC call" },
+          { "id": "ve1", "from": "v1", "to": "v2", "label": "JDBC call" }
+        ],
+        "steps": [
+          { "id": "cs1", "title": "Start I/O request", "narration": "Both models handle a request sequentially in readable synchronous code.", "highlight": ["p1", "v1"] },
+          { "id": "cs2", "title": "Hit blocking JDBC I/O", "narration": "Platform thread stalls its OS thread; virtual thread yields the carrier immediately.", "highlight": ["pe1", "ve1"] },
+          { "id": "cs3", "title": "Resource impact", "narration": "Platform thread holds ~1 MB OS stack idle; virtual thread parks cleanly in heap.", "highlight": ["p2", "v2"] }
+        ]
+      }
+    ]
+  }
+]

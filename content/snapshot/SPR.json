@@ -1,0 +1,298 @@
+[
+  {
+    "id": "SPR-003",
+    "topicId": "SPR",
+    "slug": "explain-the-spring-bean-lifecycle",
+    "originalText": "Explain the Spring bean lifecycle.",
+    "question": "Explain the Spring bean lifecycle from BeanDefinition to destruction.",
+    "correctionNote": null,
+    "aliases": ["spring bean lifecycle", "beanpostprocessor before after init", "postconstruct vs initializingbean"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U18"],
+    "shortAnswer": {
+      "oneLiner": "Spring parses BeanDefinitions, instantiates and populates dependencies, runs Aware hooks, BeanPostProcessor before/after init (wrapping AOP proxies after init), and runs @PreDestroy on shutdown.",
+      "answer": "When the Spring ApplicationContext starts, it loads BeanDefinitions and instantiates singleton beans. For each bean, Spring first invokes its constructor, then populates dependencies (@Autowired fields/setters). Next, it runs Aware callbacks like BeanNameAware and ApplicationContextAware. Then BeanPostProcessor.postProcessBeforeInitialization() executes (for example, triggering @PostConstruct), followed by InitializingBean.afterPropertiesSet() and any custom initMethod. Immediately afterward, BeanPostProcessor.postProcessAfterInitialization() runs—this is where Spring AOP wraps the bean in a JDK or CGLIB proxy. The bean is now ready to serve requests. On graceful container shutdown, @PreDestroy, DisposableBean.destroy(), and custom destroyMethod execute for singleton beans (Spring does not track or destroy prototype beans).",
+      "keyPoints": [
+        "BeanDefinition -> Instantiate -> Populate properties",
+        "Aware callbacks (BeanNameAware, ApplicationContextAware)",
+        "BeanPostProcessor.postProcessBeforeInitialization + @PostConstruct",
+        "InitializingBean.afterPropertiesSet + custom init-method",
+        "BeanPostProcessor.postProcessAfterInitialization (AOP proxy created here)",
+        "@PreDestroy / DisposableBean on shutdown (not for prototype scope)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Spring Splits Initialization into Multiple Hooks",
+          "markdown": "Dependency injection must finish *before* custom initialization runs, and AOP proxies (`@Transactional`, `@Async`, `@Cacheable`) must wrap the fully initialized target bean *after* initialization so proxies don't intercept half-constructed state."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Bean Lifecycle Phases Step by Step",
+          "markdown": "Follow a singleton bean inside `AbstractAutowireCapableBeanFactory`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Instantiate & Populate", "detail": "Resolve constructor (constructor DI) and inject any remaining setter/field dependencies." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Aware Callbacks", "detail": "Invoke BeanNameAware, BeanFactoryAware, and ApplicationContextAware if implemented." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Before-Init & @PostConstruct", "detail": "BeanPostProcessor.postProcessBeforeInitialization() runs; CommonAnnotationBeanPostProcessor invokes @PostConstruct." },
+            { "stepNumber": 4, "stepId": "s4", "title": "InitializingBean & initMethod", "detail": "Invoke afterPropertiesSet() followed by @Bean(initMethod = ...)." },
+            { "stepNumber": 5, "stepId": "s5", "title": "After-Init (AOP Proxy)", "detail": "BeanPostProcessor.postProcessAfterInitialization() wraps the bean in an AOP proxy if matched by pointcuts." },
+            { "stepNumber": 6, "stepId": "s6", "title": "Destroy on Shutdown", "detail": "On context close, @PreDestroy -> DisposableBean.destroy() -> custom destroyMethod run (singleton only)." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Animate the Spring Bean Lifecycle flow from instantiation through AOP proxying to shutdown.",
+          "diagramIds": ["spring-bean-lifecycle"]
+        },
+        {
+          "key": "code",
+          "title": "Spring Boot 3 Lifecycle Hooks Example",
+          "markdown": "Standard JSR-250 / Jakarta `@PostConstruct` and `@PreDestroy` with `jakarta.annotation`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Why @Transactional Doesn't Work Inside @PostConstruct",
+          "markdown": "Because the AOP proxy is created in `postProcessAfterInitialization()` (Step 5), `@PostConstruct` (Step 3) runs on the **raw target bean** before proxying—meaning `@Transactional` on a `@PostConstruct` method has no proxy around it!"
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Prototype beans skip destruction callbacks, and `@PostConstruct` uses `jakarta.annotation.PostConstruct` in Spring Boot 3+."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Namespace and lifecycle updates:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Build -> Wire -> Aware -> Before(@PostConstruct) -> Init -> After(AOP Proxy) -> Ready -> Destroy.**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Spring Framework Reference:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "spring-bean-lifecycle-code",
+        "title": "Spring Boot 3 Bean Lifecycle Hooks",
+        "language": "java",
+        "filename": "CacheWarmupService.java",
+        "runnableStandalone": false,
+        "code": "import jakarta.annotation.PostConstruct;\nimport jakarta.annotation.PreDestroy;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class CacheWarmupService {\n    @PostConstruct\n    public void onInit() {\n        System.out.println(\"1. Dependencies injected -> warming cache\");\n    }\n\n    @PreDestroy\n    public void onShutdown() {\n        System.out.println(\"2. Context closing -> flushing cache\");\n    }\n}",
+        "expectedOutput": "1. Dependencies injected -> warming cache\n2. Context closing -> flushing cache"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Expecting @PreDestroy to run on prototype beans",
+        "explanation": "Spring hands prototype instances to the caller and releases reference tracking; the caller is responsible for closing prototype resources."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Spring 6 / Boot 3", "note": "Moved from javax.annotation.PostConstruct to jakarta.annotation.PostConstruct." },
+      { "ecosystem": "Spring 7 / Boot 4", "note": "Continues Jakarta EE 11 lifecycle hooks and AOT bean registration optimizations." }
+    ],
+    "followUps": [
+      { "question": "Where in the lifecycle does Spring create an AOP proxy?", "answer": "In BeanPostProcessor.postProcessAfterInitialization() via AbstractAutoProxyCreator (except early proxy references for circular dependencies)." },
+      { "question": "BeanFactoryPostProcessor vs BeanPostProcessor?", "answer": "BeanFactoryPostProcessor runs before any beans are instantiated and modifies BeanDefinition metadata (e.g. resolving ${...} placeholders); BeanPostProcessor wraps or modifies actual bean instances before/after initialization." },
+      { "question": "How do you run code after ALL beans and proxies are ready?", "answer": "Implement ApplicationListener<ApplicationReadyEvent> or SmartInitializingSingleton instead of @PostConstruct." }
+    ],
+    "references": [
+      { "title": "Spring Framework Reference: Bean Lifecycle", "url": "https://docs.spring.io/spring-framework/reference/core/beans/factory-nature.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "spring-bean-lifecycle",
+        "kind": "flow",
+        "title": "Spring Bean Lifecycle (Singleton)",
+        "direction": "LR",
+        "nodes": [
+          { "id": "inst", "label": "Instantiate & Wire", "sublabel": "constructor + deps", "shape": "rounded", "tone": "compute" },
+          { "id": "aware", "label": "Aware Callbacks", "sublabel": "BeanName / Context", "shape": "rounded", "tone": "neutral" },
+          { "id": "binit", "label": "BPP Before-Init", "sublabel": "@PostConstruct", "shape": "rounded", "tone": "memory" },
+          { "id": "init", "label": "afterPropertiesSet", "sublabel": "+ custom initMethod", "shape": "rounded", "tone": "memory" },
+          { "id": "ainit", "label": "BPP After-Init", "sublabel": "AOP Proxy created", "shape": "rounded", "tone": "warning" },
+          { "id": "ready", "label": "Bean Ready", "sublabel": "in singleton cache", "shape": "rounded", "tone": "success" },
+          { "id": "dest", "label": "Destroy", "sublabel": "@PreDestroy (no proto)", "shape": "end", "tone": "danger" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "inst", "to": "aware" },
+          { "id": "e2", "from": "aware", "to": "binit" },
+          { "id": "e3", "from": "binit", "to": "init" },
+          { "id": "e4", "from": "init", "to": "ainit" },
+          { "id": "e5", "from": "ainit", "to": "ready" },
+          { "id": "e6", "from": "ready", "to": "dest", "label": "shutdown", "style": "dashed" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Instantiate & Populate", "narration": "Spring instantiates the bean and injects constructor, setter, and field dependencies.", "highlight": ["inst", "e1"] },
+          { "id": "s2", "title": "Aware interfaces", "narration": "BeanNameAware and ApplicationContextAware callbacks execute.", "highlight": ["aware", "e2"] },
+          { "id": "s3", "title": "Before-Init & @PostConstruct", "narration": "BeanPostProcessor.postProcessBeforeInitialization() fires, invoking @PostConstruct.", "highlight": ["binit", "e3"] },
+          { "id": "s4", "title": "InitializingBean", "narration": "afterPropertiesSet() and any custom initMethod execute.", "highlight": ["init", "e4"] },
+          { "id": "s5", "title": "After-Init AOP Proxy", "narration": "BeanPostProcessor.postProcessAfterInitialization() wraps the bean in a JDK/CGLIB AOP proxy.", "highlight": ["ainit", "ready", "e5"] },
+          { "id": "s6", "title": "Graceful Shutdown", "narration": "On context close, @PreDestroy and DisposableBean.destroy() clean up singleton beans.", "highlight": ["dest", "e6"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "SPR-011",
+    "topicId": "SPR",
+    "slug": "transaction-management-declarative-transactional-vs-programmatic-transactiontemplate-platformtransactionmanager-how-does-the-proxy-apply-it",
+    "originalText": "Transaction management: declarative (@Transactional) vs programmatic (TransactionTemplate / PlatformTransactionManager). How does the proxy apply it?",
+    "question": "How do declarative (@Transactional) and programmatic (TransactionTemplate) transactions work in Spring, and how does the AOP proxy apply them?",
+    "correctionNote": null,
+    "aliases": ["@transactional proxy", "declarative vs programmatic transaction spring", "transactional self invocation"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U30"],
+    "shortAnswer": {
+      "oneLiner": "@Transactional wraps the bean in an AOP proxy whose TransactionInterceptor opens, commits, or rolls back via PlatformTransactionManager—bypassed by self-invocation.",
+      "answer": "Spring supports declarative transactions via @Transactional and programmatic transactions via TransactionTemplate or PlatformTransactionManager. With @Transactional, Spring AOP wraps your service bean in a dynamic proxy. When an external caller invokes a public @Transactional method, the call hits the proxy's TransactionInterceptor first, which asks PlatformTransactionManager to begin a transaction (binding a DB Connection to ThreadLocal via TransactionSynchronizationManager), delegates to the target method, and commits on success or rolls back on RuntimeException/Error. The classic pitfall is self-invocation: calling this.innerMethod() bypasses the proxy completely. Use TransactionTemplate when you need tight, explicit transaction boundaries around small blocks inside a larger method.",
+      "keyPoints": [
+        "AOP Proxy -> TransactionInterceptor -> PlatformTransactionManager",
+        "Connection bound to ThreadLocal via TransactionSynchronizationManager",
+        "Default rollback on unchecked exceptions (RuntimeException / Error)",
+        "Self-invocation (this.method()) bypasses proxy",
+        "TransactionTemplate for fine-grained programmatic control"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Proxy-Based Transactions Exist",
+          "markdown": "Managing `Connection.setAutoCommit(false)`, `commit()`, `rollback()`, and `close()` manually across services leaks boilerplate everywhere. Spring extracts transaction boundaries into `TransactionInterceptor`."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How the @Transactional Proxy Executes",
+          "markdown": "Trace the sequence of calls around a `@Transactional` service:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Caller hits AOP Proxy", "detail": "Controller calls orderService.placeOrder() on the Spring-injected CGLIB/JDK proxy." },
+            { "stepNumber": 2, "stepId": "s2", "title": "TransactionInterceptor begins TX", "detail": "TransactionInterceptor checks @Transactional metadata and calls PlatformTransactionManager.getTransaction()." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Target executes SQL", "detail": "Target OrderService uses the ThreadLocal-bound Connection via JPA/JDBC." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Commit or Rollback", "detail": "On normal return, commit(); on RuntimeException/Error (or rollbackFor), rollback()." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Step through the `sequence` diagram to see why self-invocation skips the `TransactionInterceptor`.",
+          "diagramIds": ["transactional-proxy-seq"]
+        },
+        {
+          "key": "code",
+          "title": "Declarative vs Programmatic TransactionTemplate",
+          "markdown": "Comparing `@Transactional` with `TransactionTemplate`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Never Hold DB Connections Across External HTTP Calls",
+          "markdown": "Putting `@Transactional` on a method that calls a slow external payment API holds a HikariCP connection idle for seconds, exhausting the pool under load. Use `TransactionTemplate` to wrap *only* the DB writes."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Self-invocation, non-public methods (with Spring AOP), and checked exceptions not rolling back."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Spring 6 reactive and virtual thread transaction notes:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Security guard at the front door.** Walking out and back in through the front gate (proxy) activates `@Transactional`; calling `this.otherMethod()` walks down an inside hallway and skips the guard."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Spring Framework Reference:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "tx-template-example",
+        "title": "Declarative @Transactional vs Programmatic TransactionTemplate",
+        "language": "java",
+        "filename": "PaymentTxService.java",
+        "runnableStandalone": false,
+        "code": "import org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.springframework.transaction.support.TransactionTemplate;\n\n@Service\npublic class PaymentTxService {\n    private final TransactionTemplate txTemplate;\n    public PaymentTxService(TransactionTemplate txTemplate) { this.txTemplate = txTemplate; }\n\n    @Transactional(rollbackFor = Exception.class)\n    public void debitDeclarative(long orderId) { /* DB work */ }\n\n    public void processWithExternalApi(long orderId) {\n        // 1. Call external HTTP API OUTSIDE transaction!\n        // 2. Wrap ONLY DB write in TransactionTemplate\n        txTemplate.executeWithoutResult(status -> { /* save ledger */ });\n    }\n}",
+        "expectedOutput": "TX begins only for DB write; HikariCP connection never held during HTTP call"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Calling @Transactional on a private method or via this.method()",
+        "explanation": "Spring AOP proxies cannot intercept private methods or internal this calls. Move the @Transactional method into another bean or use TransactionTemplate."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Spring 6 / Boot 3", "note": "CGLIB proxy is default in Spring Boot; ReactiveTransactionManager supports R2DBC/reactive flows." }
+    ],
+    "followUps": [
+      { "question": "How does Spring know which Connection to reuse across repositories in one request?", "answer": "PlatformTransactionManager binds the active Connection/EntityManager to a ThreadLocal map inside TransactionSynchronizationManager." },
+      { "question": "Does @Transactional roll back on IOException?", "answer": "No, only unchecked exceptions roll back by default unless you specify rollbackFor = IOException.class (or Exception.class)." },
+      { "question": "How do you fix self-invocation without refactoring?", "answer": "Inject TransactionTemplate programmatically, or split the transactional method into a separate Spring bean." }
+    ],
+    "references": [
+      { "title": "Spring Framework Reference: Transaction Management", "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "transactional-proxy-seq",
+        "kind": "sequence",
+        "title": "@Transactional AOP Proxy Execution",
+        "participants": [
+          { "id": "ctrl", "label": "Controller", "shape": "actor", "tone": "external" },
+          { "id": "proxy", "label": "AOP Proxy", "tone": "warning" },
+          { "id": "txi", "label": "TxInterceptor", "tone": "compute" },
+          { "id": "txm", "label": "TxManager", "tone": "storage" },
+          { "id": "svc", "label": "OrderService", "tone": "success" }
+        ],
+        "messages": [
+          { "id": "m1", "from": "ctrl", "to": "proxy", "label": "placeOrder()" },
+          { "id": "m2", "from": "proxy", "to": "txi", "label": "invoke(MethodInvocation)" },
+          { "id": "m3", "from": "txi", "to": "txm", "label": "getTransaction()" },
+          { "id": "m4", "from": "txi", "to": "svc", "label": "placeOrder() [target]" },
+          { "id": "m5", "from": "svc", "to": "txi", "label": "return / throw", "reply": true },
+          { "id": "m6", "from": "txi", "to": "txm", "label": "commit() or rollback()" },
+          { "id": "m7", "from": "proxy", "to": "ctrl", "label": "result", "reply": true }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Call hits AOP proxy", "narration": "Controller calls placeOrder() on the proxy rather than the raw bean.", "highlight": ["ctrl", "proxy", "m1"] },
+          { "id": "s2", "title": "Begin transaction", "narration": "TransactionInterceptor asks PlatformTransactionManager to open a transaction and bind the connection.", "highlight": ["proxy", "txi", "txm", "m2", "m3"] },
+          { "id": "s3", "title": "Execute target method", "narration": "Target OrderService runs business logic and SQL using the active transaction.", "highlight": ["txi", "svc", "m4", "m5"] },
+          { "id": "s4", "title": "Commit or rollback", "narration": "TransactionInterceptor commits on normal return or rolls back on RuntimeException/Error.", "highlight": ["txi", "txm", "ctrl", "m6", "m7"] }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,335 @@
+{
+  "id": "JVM-001",
+  "topicId": "JVM",
+  "slug": "what-is-the-jvm-is-java-compiled-or-interpreted-jdk-vs-jre-vs-jvm",
+  "originalText": "What is the JVM? Is Java compiled or interpreted? (JDK vs JRE vs JVM)",
+  "question": "What is the JVM, and is Java compiled or interpreted? How do JDK, JRE, and JVM differ?",
+  "correctionNote": "Java is both compiled and interpreted. javac compiles source to bytecode ahead of time, and at runtime the JVM interprets bytecode and JIT-compiles hot methods to native machine code.",
+  "aliases": [
+    "is java compiled or interpreted",
+    "jdk vs jre vs jvm",
+    "how does jvm work",
+    "java bytecode and jit compiler"
+  ],
+  "level": "J",
+  "frequency": "high",
+  "fromRealInterview": true,
+  "sourceTags": ["U49"],
+  "shortAnswer": {
+    "oneLiner": "Compiled to bytecode by javac, then interpreted and JIT-compiled to native code by the JVM.",
+    "answer": "The JVM is the virtual execution engine that runs Java bytecode and gives Java platform independence. First, javac compiles .java source files ahead of time into platform-independent .class bytecode. At runtime, the JVM's class loader subsystem loads, links, and initializes those classes into runtime memory areas such as Metaspace, the shared Heap, and per-thread JVM stacks. The execution engine starts by interpreting bytecode, while the tiered C1/C2 JIT compiler compiles frequently executed hot methods directly into native CPU instructions. Meanwhile, the garbage collector automatically reclaims unreachable heap objects. In short, Java is both compiled and interpreted.",
+    "keyPoints": [
+      "javac compiles .java source to .class bytecode",
+      "Class Loader Subsystem (Loading -> Linking -> Initialization)",
+      "Runtime Data Areas (Heap, Metaspace, Thread Stacks, PC Register)",
+      "Execution Engine: Interpreter + Tiered C1/C2 JIT Compiler",
+      "Automatic Garbage Collection + JDK vs JRE vs JVM"
+    ]
+  },
+  "deepAnswer": {
+    "sections": [
+      {
+        "key": "why",
+        "title": "Why the JVM Exists",
+        "markdown": "Native languages like C and C++ compile directly to CPU-specific machine code, forcing separate builds per OS and architecture and manual memory management. Java solves this with a two-stage model: `javac` emits a compact, architecture-neutral **bytecode** format (`.class` files), and each platform provides a native **JVM** implementation that safely verifies, executes, optimizes, and garbage-collects that bytecode."
+      },
+      {
+        "key": "howItWorks",
+        "title": "How Java Code Executes End to End",
+        "markdown": "Follow the lifecycle from source file to native CPU instructions (click any step to highlight it in the architecture diagram):",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "stepId": "s1",
+            "title": "Compile to bytecode",
+            "detail": "javac parses and type-checks Hello.java and emits platform-independent Hello.class bytecode."
+          },
+          {
+            "stepNumber": 2,
+            "stepId": "s2",
+            "title": "Load classes",
+            "detail": "Class loaders read .class bytes using parent delegation: Bootstrap -> Platform (Java 9+) -> Application."
+          },
+          {
+            "stepNumber": 3,
+            "stepId": "s3",
+            "title": "Link (verify, prepare, resolve)",
+            "detail": "Verify validates bytecode safety, prepare allocates static fields with zero/default values, and resolve replaces symbolic constant-pool references with direct pointers."
+          },
+          {
+            "stepNumber": 4,
+            "stepId": "s4",
+            "title": "Initialize",
+            "detail": "The JVM executes <clinit> (static field initializers and static blocks) and stores class metadata in Metaspace."
+          },
+          {
+            "stepNumber": 5,
+            "stepId": "s5",
+            "title": "Interpret bytecode",
+            "detail": "The interpreter fetches opcodes using each thread's PC Register, pushes stack frames onto the thread's JVM Stack, and allocates objects on the shared Heap."
+          },
+          {
+            "stepNumber": 6,
+            "stepId": "s6",
+            "title": "JIT compile hot code",
+            "detail": "HotSpot tracks invocation and loop back-edge counters. Tiered compilation uses C1 for quick compilation with profiling and C2 for aggressive optimizations (inlining, escape analysis, dead-code elimination) into native machine code."
+          },
+          {
+            "stepNumber": 7,
+            "stepId": "s7",
+            "title": "Garbage collection",
+            "detail": "The GC (G1 by default since Java 9; generational ZGC available in Java 21) traces live objects from GC roots and reclaims unreachable heap memory."
+          },
+          {
+            "stepNumber": 8,
+            "stepId": "s8",
+            "title": "Native calls via JNI",
+            "detail": "Methods declared native bridge across JNI onto per-thread Native Method Stacks to call OS/C libraries."
+          }
+        ]
+      },
+      {
+        "key": "diagramWalkthrough",
+        "title": "Diagram Walkthrough",
+        "markdown": "Use **From Hello.java to machine code** to trace the pipeline left-to-right across compile time, class loading, memory regions, and execution. Switch to **JDK vs JRE vs JVM** to see how development tools, standard libraries, and the runtime engine nest together.",
+        "diagramIds": ["jvm-architecture", "jdk-jre-jvm-compare"]
+      },
+      {
+        "key": "code",
+        "title": "Runnable Java 21 Inspection Example",
+        "markdown": "You can inspect runtime JVM details, class loader hierarchy, and memory directly from Java 21:"
+      },
+      {
+        "key": "comparison",
+        "title": "JDK vs JRE vs JVM",
+        "markdown": "A concise breakdown of how the three distributions and layers differ:"
+      },
+      {
+        "key": "realWorld",
+        "title": "Production & JDK Reality",
+        "markdown": "In production Spring Boot services, **JIT warm-up** explains why p99 latency spikes during the first few seconds of traffic until C2 compiles hot paths and caches stabilize. Modern builds also use `jlink` to produce trimmed custom runtimes (since no standalone JRE is shipped from Java 11 onward) or GraalVM Native Image / Project Leyden AOT caches when cold-start latency matters most."
+      },
+      {
+        "key": "pitfalls",
+        "title": "Common Pitfalls & Interviewer Traps",
+        "markdown": "Watch out for outdated mental models around PermGen, JRE downloads, and Java's execution model."
+      },
+      {
+        "key": "versionNotes",
+        "title": "Version Evolution",
+        "markdown": "Key milestones across Java releases:"
+      },
+      {
+        "key": "followUps",
+        "title": "Likely Follow-Up Questions",
+        "markdown": "Interviewers frequently pivot from the high-level JVM diagram into class loading, JIT, or GC specifics."
+      },
+      {
+        "key": "memoryHook",
+        "title": "Memory Hook",
+        "markdown": "**Sheet music -> Musician -> Muscle memory.** `javac` prints portable sheet music (`.class` bytecode). The **Interpreter** sight-reads it note by note. Once a chorus repeats enough times, the **JIT compiler** commits it to muscle memory (native CPU code) at full speed."
+      },
+      {
+        "key": "references",
+        "title": "Official References",
+        "markdown": "Verified against official Oracle/OpenJDK specifications:"
+      }
+    ]
+  },
+  "codeExamples": [
+    {
+      "id": "jvm-runtime-inspect",
+      "title": "Inspect ClassLoader, JVM Name, and Memory Regions (Java 21)",
+      "language": "java",
+      "filename": "JvmInspectionDemo.java",
+      "runnableStandalone": true,
+      "code": "import java.lang.management.ManagementFactory;\n\npublic class JvmInspectionDemo {\n    public static void main(String[] args) {\n        var runtime = ManagementFactory.getRuntimeMXBean();\n        System.out.println(\"JVM: \" + runtime.getVmName() + \" \" + runtime.getVmVersion());\n\n        ClassLoader appLoader = JvmInspectionDemo.class.getClassLoader();\n        ClassLoader platformLoader = appLoader.getParent();\n        ClassLoader bootstrapLoader = platformLoader.getParent(); // null = native Bootstrap\n\n        System.out.println(\"App Loader:       \" + appLoader.getName());\n        System.out.println(\"Platform Loader:  \" + platformLoader.getName());\n        System.out.println(\"Bootstrap Loader: \" + bootstrapLoader);\n\n        // Warm-up loop triggers tiered C1/C2 JIT compilation on hot methods\n        long sum = 0;\n        for (int i = 0; i < 100_000; i++) {\n            sum += hotMultiply(i);\n        }\n        System.out.println(\"Sum: \" + sum);\n    }\n\n    private static long hotMultiply(int x) {\n        return (long) x * 31;\n    }\n}",
+      "expectedOutput": "JVM: Java HotSpot(TM) 64-Bit Server VM 21+...\nApp Loader:       app\nPlatform Loader:  platform\nBootstrap Loader: null\nSum: 154998450000"
+    }
+  ],
+  "compareTable": {
+    "title": "JDK vs JRE vs JVM",
+    "columns": ["Dimension", "JVM", "JRE", "JDK"],
+    "rows": [
+      ["Full Name", "Java Virtual Machine", "Java Runtime Environment", "Java Development Kit"],
+      ["Contains", "Class Loader, Runtime Data Areas, Execution Engine (Interpreter + JIT + GC)", "JVM + Core Java Class Libraries (java.base, etc.)", "JRE + Dev Tools (javac, jdb, jlink, jshell, jstat, jfr)"],
+      ["Primary Purpose", "Execute bytecode in memory", "Run compiled Java programs", "Develop, compile, debug, and package Java apps"],
+      ["Platform Independence", "Specification is universal; implementation is OS/CPU-specific", "OS/CPU-specific", "OS/CPU-specific"],
+      ["Compiles .java?", "No (only runs .class bytecode)", "No", "Yes (via javac)"],
+      ["Java 11+ Packaging", "Embedded inside runtime image", "No standalone JRE download; build custom runtimes with jlink", "Standard distribution from Oracle / Temurin / Corretto"],
+      ["Who needs it?", "Every running Java process", "End-user runtime environments", "Developers and CI build agents"]
+    ]
+  },
+  "pitfalls": [
+    {
+      "title": "Trap: \"Java is purely interpreted (so it's slow)\"",
+      "explanation": "HotSpot only interprets cold code initially. Tiered C1/C2 JIT compilation compiles hot methods to native machine code with runtime profile-guided optimizations (speculative inlining, escape analysis) that C++ static compilers cannot always perform without PGO."
+    },
+    {
+      "title": "Trap: Mentioning PermGen or Extension ClassLoader in modern Java",
+      "explanation": "PermGen was removed in Java 8 (replaced by native-memory Metaspace), and the Extension ClassLoader was replaced by the Platform ClassLoader in Java 9."
+    },
+    {
+      "title": "Trap: Claiming Java has no memory leaks because of GC",
+      "explanation": "The JVM only collects unreachable objects. Unclosed resources, static caches, or uncleaned ThreadLocal values stay reachable from GC roots and still cause OutOfMemoryError."
+    }
+  ],
+  "versionNotes": [
+    {
+      "ecosystem": "Java 8",
+      "note": "Replaced PermGen with Metaspace in native memory; tiered compilation enabled by default."
+    },
+    {
+      "ecosystem": "Java 9–11",
+      "note": "G1 became default GC (9); Extension loader replaced by Platform loader (9); standalone JRE removed (11) in favor of jlink custom images."
+    },
+    {
+      "ecosystem": "Java 21 LTS",
+      "note": "Generational ZGC introduced (-XX:+UseZGC -XX:+ZGenerational); virtual threads execute across carrier platform threads."
+    },
+    {
+      "ecosystem": "Java 25 LTS",
+      "note": "AOT class loading & linking (Project Leyden JEPs) and compact object headers dramatically shorten JVM startup and warm-up."
+    }
+  ],
+  "followUps": [
+    {
+      "question": "Why doesn't javac compile directly to native machine code?",
+      "answer": "Compiling to bytecode keeps binaries OS/CPU-independent ('write once, run anywhere') and lets the JIT optimize for the exact CPU instructions and live runtime call profiles of the target machine."
+    },
+    {
+      "question": "What is the difference between C1 and C2 in tiered compilation?",
+      "answer": "C1 (client compiler) compiles quickly with basic optimizations and inserts profiling counters, while C2 (server compiler) uses those profiles later for heavy optimizations like aggressive inlining and escape analysis."
+    },
+    {
+      "question": "Why does Bootstrap ClassLoader print null in Java?",
+      "answer": "The Bootstrap ClassLoader is implemented in native C++ inside the JVM rather than as a java.lang.ClassLoader subclass, so getClassLoader() returns null for JDK core classes like String."
+    },
+    {
+      "question": "If you ship a container image today, do you install a JRE?",
+      "answer": "No standalone JRE exists since Java 11. Production Docker images either use a minimal JDK base or jlink to strip unused modules into a smaller custom runtime."
+    }
+  ],
+  "references": [
+    {
+      "title": "Java Virtual Machine Specification (Java SE 21)",
+      "url": "https://docs.oracle.com/javase/specs/jvms/se21/html/index.html"
+    },
+    {
+      "title": "HotSpot Virtual Machine Garbage Collection Tuning Guide (JDK 21)",
+      "url": "https://docs.oracle.com/en/java/javase/21/gctuning/introduction-garbage-collection-tuning.html"
+    },
+    {
+      "title": "JEP 282: jlink — The Java Linker",
+      "url": "https://openjdk.org/jeps/282"
+    }
+  ],
+  "diagrams": [
+    {
+      "version": 1,
+      "id": "jvm-architecture",
+      "kind": "architecture",
+      "title": "From Hello.java to machine code",
+      "direction": "LR",
+      "groups": [
+        {"id": "build", "label": "Compile time (JDK)", "tone": "neutral"},
+        {"id": "cls",   "label": "Class Loader Subsystem", "tone": "compute"},
+        {"id": "rda",   "label": "Runtime Data Areas", "tone": "memory"},
+        {"id": "exe",   "label": "Execution Engine", "tone": "compute"}
+      ],
+      "nodes": [
+        {"id": "src",      "label": "Hello.java",        "sublabel": "source code", "shape": "doc", "group": "build"},
+        {"id": "javac",    "label": "javac",             "sublabel": "compiler", "shape": "rounded", "group": "build"},
+        {"id": "bytecode", "label": "Hello.class",       "sublabel": "bytecode", "shape": "doc", "group": "build"},
+        {"id": "load",     "label": "Loading",           "sublabel": "Bootstrap → Platform → App", "group": "cls"},
+        {"id": "link",     "label": "Linking",           "sublabel": "verify · prepare · resolve", "group": "cls"},
+        {"id": "init",     "label": "Initialization",    "sublabel": "<clinit>, static blocks", "group": "cls"},
+        {"id": "meta",     "label": "Method Area",       "sublabel": "Metaspace: class metadata", "group": "rda"},
+        {"id": "heap",     "label": "Heap",              "sublabel": "objects · shared", "group": "rda"},
+        {"id": "stack",    "label": "JVM Stacks",        "sublabel": "frames · per thread", "shape": "stack", "group": "rda"},
+        {"id": "pc",       "label": "PC Registers",      "sublabel": "per thread", "group": "rda"},
+        {"id": "nstack",   "label": "Native Stacks",     "sublabel": "per thread", "group": "rda"},
+        {"id": "interp",   "label": "Interpreter",       "group": "exe"},
+        {"id": "jit",      "label": "JIT Compiler",      "sublabel": "C1 / C2 tiered", "group": "exe"},
+        {"id": "gc",       "label": "Garbage Collector", "sublabel": "G1 (default)", "group": "exe"},
+        {"id": "jni",      "label": "JNI",               "sublabel": "native interface", "shape": "rounded", "tone": "external"},
+        {"id": "os",       "label": "OS / CPU",          "shape": "cylinder", "tone": "external"}
+      ],
+      "edges": [
+        {"id": "e1",  "from": "src",      "to": "javac",    "label": "compile"},
+        {"id": "e2",  "from": "javac",    "to": "bytecode"},
+        {"id": "e3",  "from": "bytecode", "to": "load",     "label": "read .class"},
+        {"id": "e4",  "from": "load",     "to": "link"},
+        {"id": "e5",  "from": "link",     "to": "init"},
+        {"id": "e6",  "from": "init",     "to": "meta",     "label": "class metadata", "kind": "data"},
+        {"id": "e7",  "from": "meta",     "to": "interp",   "label": "bytecode"},
+        {"id": "e8",  "from": "interp",   "to": "stack",    "label": "push frames", "kind": "data"},
+        {"id": "e9",  "from": "interp",   "to": "heap",     "label": "new objects", "kind": "data"},
+        {"id": "e10", "from": "interp",   "to": "pc",       "label": "next instr", "style": "dotted"},
+        {"id": "e11", "from": "interp",   "to": "jit",      "label": "hot method", "style": "dashed"},
+        {"id": "e12", "from": "jit",      "to": "os",       "label": "native code"},
+        {"id": "e13", "from": "gc",       "to": "heap",     "label": "reclaim garbage", "style": "dashed"},
+        {"id": "e14", "from": "interp",   "to": "jni",      "label": "native call"},
+        {"id": "e15", "from": "jni",      "to": "nstack"},
+        {"id": "e16", "from": "jni",      "to": "os"}
+      ],
+      "steps": [
+        {"id": "s1", "title": "Compile to bytecode", "narration": "javac compiles Hello.java into Hello.class: platform-independent bytecode, not machine code.", "highlight": ["src","javac","bytecode","e1","e2"]},
+        {"id": "s2", "title": "Load", "narration": "The class loaders find and read the .class file, delegating parent-first: Bootstrap → Platform → Application.", "highlight": ["bytecode","load","e3","cls"]},
+        {"id": "s3", "title": "Link", "narration": "Verify checks the bytecode is safe, prepare allocates static fields with default values, resolve turns symbolic references into direct ones.", "highlight": ["load","link","e4"]},
+        {"id": "s4", "title": "Initialize", "narration": "Static initializers and static blocks run (<clinit>). Class metadata lives in the Method Area (Metaspace since Java 8).", "highlight": ["link","init","meta","e5","e6"]},
+        {"id": "s5", "title": "Execute", "narration": "The interpreter runs bytecode. Each thread gets its own stack of frames and a PC register; objects are allocated on the shared heap.", "highlight": ["meta","interp","stack","heap","pc","e7","e8","e9","e10"]},
+        {"id": "s6", "title": "JIT compile hot code", "narration": "Methods that run often are compiled to native code by C1, then optimized by C2 (tiered compilation). This is why Java gets faster after warm-up.", "highlight": ["interp","jit","os","e11","e12"]},
+        {"id": "s7", "title": "Garbage collection", "narration": "The GC finds objects no longer reachable from GC roots and frees their heap memory automatically.", "highlight": ["gc","heap","e13"]},
+        {"id": "s8", "title": "Native calls", "narration": "Native methods run through JNI on native method stacks, outside the bytecode world.", "highlight": ["interp","jni","nstack","os","e14","e15","e16"]}
+      ]
+    },
+    {
+      "version": 1,
+      "id": "jdk-jre-jvm-compare",
+      "kind": "compare",
+      "title": "JDK vs JRE vs JVM",
+      "direction": "LR",
+      "groups": [
+        {"id": "lane-jdk", "label": "JDK (Development Kit)", "tone": "network"},
+        {"id": "lane-jre", "label": "JRE (Runtime Env, pre-11 / jlink)", "tone": "storage"},
+        {"id": "lane-jvm", "label": "JVM (Execution Engine)", "tone": "compute"}
+      ],
+      "nodes": [
+        {"id": "jdk-tools", "label": "javac · jdb · jshell", "sublabel": "compile, debug, jlink", "shape": "rounded", "group": "lane-jdk", "tone": "network"},
+        {"id": "jdk-jar",   "label": "jar · javadoc",       "sublabel": "packaging & docs", "shape": "doc", "group": "lane-jdk", "tone": "network"},
+        {"id": "jre-libs",  "label": "Class Libraries",     "sublabel": "java.base · java.sql", "shape": "rounded", "group": "lane-jre", "tone": "storage"},
+        {"id": "jre-res",   "label": "Runtime Support",     "sublabel": "security · properties", "shape": "rounded", "group": "lane-jre", "tone": "storage"},
+        {"id": "jvm-cls",   "label": "Class Loader",        "sublabel": "load · link · init", "shape": "rounded", "group": "lane-jvm", "tone": "compute"},
+        {"id": "jvm-exe",   "label": "Interpreter + JIT",   "sublabel": "plus GC & memory", "shape": "rounded", "group": "lane-jvm", "tone": "compute"}
+      ],
+      "edges": [
+        {"id": "ce1", "from": "jdk-tools", "to": "jdk-jar",  "label": "package"},
+        {"id": "ce2", "from": "jdk-jar",   "to": "jre-libs", "label": "uses APIs"},
+        {"id": "ce3", "from": "jre-libs",  "to": "jre-res",  "label": "runtime config"},
+        {"id": "ce4", "from": "jre-res",   "to": "jvm-cls",  "label": "boots JVM"},
+        {"id": "ce5", "from": "jvm-cls",   "to": "jvm-exe",  "label": "runs bytecode"}
+      ],
+      "steps": [
+        {
+          "id": "cs1",
+          "title": "Build with JDK tools",
+          "narration": "Developers write code and compile with javac (JDK), which links against standard class libraries (JRE) destined to run on the JVM.",
+          "highlight": ["jdk-tools", "jdk-jar", "ce1", "jre-libs", "jvm-cls"]
+        },
+        {
+          "id": "cs2",
+          "title": "Assemble the runtime",
+          "narration": "The JRE pairs standard libraries and runtime config with the JVM; since Java 11, jlink builds custom runtimes directly from JDK modules.",
+          "highlight": ["jdk-jar", "ce2", "jre-libs", "jre-res", "ce3", "ce4", "jvm-cls"]
+        },
+        {
+          "id": "cs3",
+          "title": "Execute inside the JVM",
+          "narration": "At runtime, the JVM loads classes and executes bytecode via the interpreter, C1/C2 JIT compiler, and garbage collector.",
+          "highlight": ["jdk-tools", "jre-res", "jvm-cls", "jvm-exe", "ce5"]
+        }
+      ]
+    }
+  ]
+}

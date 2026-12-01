@@ -1,0 +1,119 @@
+[
+  {
+    "id": "API-002",
+    "topicId": "API",
+    "slug": "http-methods-get-post-put-patch-and-delete-safety-idempotency-and-when-to-use-each",
+    "originalText": "HTTP methods GET, POST, PUT, PATCH and DELETE: safety, idempotency and when to use each.",
+    "question": "How do HTTP GET, POST, PUT, PATCH, and DELETE differ in safety, idempotency, caching, and use cases?",
+    "correctionNote": null,
+    "aliases": ["http methods idempotent safe", "put vs post vs patch", "rest http verbs"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U39", "U34"],
+    "shortAnswer": {
+      "oneLiner": "GET is safe and idempotent; PUT and DELETE are idempotent; POST is neither safe nor idempotent; PATCH is idempotent only if designed so.",
+      "answer": "In HTTP, 'safe' means the method does not alter server state (only GET and HEAD are safe among common methods). 'Idempotent' means repeating the exact same request N times produces the same server state as executing it once. GET, PUT (full replacement), and DELETE are idempotent—retrying them after a network timeout won't duplicate resources. POST creates new resources or triggers non-idempotent actions, so retrying POST without an Idempotency-Key creates duplicates. PATCH applies partial updates and is NOT guaranteed idempotent unless operations are idempotent (for example, setting a field vs incrementing a counter).",
+      "keyPoints": [
+        "Safe = read-only (GET); Idempotent = repeatable without extra side effects",
+        "GET, PUT, DELETE are idempotent; POST is not",
+        "PATCH idempotency depends on patch semantics",
+        "Use Idempotency-Key headers for safe POST retries",
+        "GET responses are cacheable by HTTP caches"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why Safety and Idempotency Matter for Retries", "markdown": "Distributed clients and API gateways automatically retry timed-out HTTP requests. Knowing which verbs are safely retryable (`GET`, `PUT`, `DELETE`) vs which require `Idempotency-Key` protection (`POST`, relative `PATCH`) prevents double-charged payments." },
+        {
+          "key": "howItWorks",
+          "title": "Comparing Idempotent vs Non-Idempotent Retries",
+          "markdown": "Trace what happens when a client times out and retries `PUT` vs `POST`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Send initial request", "detail": "Client sends PUT /users/7 (full state) or POST /orders (create order)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Response lost on network", "detail": "Server commits the change, then the TCP connection drops before Client sees 200/201." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Client retries identically", "detail": "PUT /users/7 overwrites user 7 to the exact same state (1 resource); POST /orders creates a second duplicate order unless guarded by Idempotency-Key." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Compare `PUT` vs `POST` retry behavior side by side.", "diagramIds": ["http-idempotency-compare"] },
+        { "key": "code", "title": "Spring Boot 3 REST Controller Verbs", "markdown": "Mapping each HTTP verb cleanly in `@RestController`:" },
+        { "key": "comparison", "title": "HTTP Methods Comparison Matrix", "markdown": "Full comparison across safety, idempotency, body, and caching:" },
+        { "key": "realWorld", "title": "Idempotency Keys in Payment APIs", "markdown": "Stripe and modern Spring APIs accept an `Idempotency-Key` header on `POST` endpoints, storing the serialized response in Redis/Postgres keyed by `(client, key)` so retries return the original `201 Created` response." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Don't mutate DB state inside `GET`, and don't confuse idempotency (identical server state) with identical HTTP response codes (a second `DELETE` may return `200`/`204` or `404` and still be idempotent)." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "RFC 9110 (2022) consolidated HTTP/1.1 semantics cleanly." },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**Safe = look, don't touch (`GET`). Idempotent = pressing the elevator button 5 times (`PUT`/`DELETE`). Non-idempotent = ordering a coffee 5 times (`POST`).**" },
+        { "key": "references", "title": "Official References", "markdown": "Verified against IETF RFC 9110:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "rest-verbs-controller",
+        "title": "REST Verbs in Spring Boot 3 (@RestController)",
+        "language": "java",
+        "filename": "UserApiController.java",
+        "runnableStandalone": false,
+        "code": "@RestController\n@RequestMapping(\"/api/users\")\npublic class UserApiController {\n    @GetMapping(\"/{id}\") public UserDto get(@PathVariable long id) { return new UserDto(id, \"Ada\"); }\n    @PostMapping public ResponseEntity<UserDto> create(@RequestBody UserDto dto) { return ResponseEntity.status(201).body(dto); }\n    @PutMapping(\"/{id}\") public UserDto replace(@PathVariable long id, @RequestBody UserDto dto) { return dto; }\n    @PatchMapping(\"/{id}\") public UserDto patch(@PathVariable long id, @RequestBody Map<String, Object> fields) { return new UserDto(id, String.valueOf(fields.get(\"name\"))); }\n    @DeleteMapping(\"/{id}\") public ResponseEntity<Void> delete(@PathVariable long id) { return ResponseEntity.noContent().build(); }\n    public record UserDto(long id, String name) {}\n}",
+        "expectedOutput": "GET -> 200, POST -> 201, PUT -> 200, PATCH -> 200, DELETE -> 204"
+      }
+    ],
+    "compareTable": {
+      "title": "HTTP Methods: Safety, Idempotency & Semantics",
+      "columns": ["Method", "Safe?", "Idempotent?", "Cacheable?", "Request Body?", "Typical Purpose"],
+      "rows": [
+        ["GET", "Yes", "Yes", "Yes", "No (ignored)", "Read resource representation"],
+        ["POST", "No", "No", "Only with explicit headers", "Yes", "Create resource or trigger non-idempotent action"],
+        ["PUT", "No", "Yes", "No", "Yes", "Full replacement (or create at known URI)"],
+        ["PATCH", "No", "Depends on payload", "No", "Yes", "Partial update (JSON Patch / Merge Patch)"],
+        ["DELETE", "No", "Yes", "No", "Optional", "Remove resource by URI"],
+        ["HEAD", "Yes", "Yes", "Yes", "No", "Retrieve headers/status without body"]
+      ]
+    },
+    "pitfalls": [
+      { "title": "Trap: Claiming a second DELETE returning 404 violates idempotency", "explanation": "Idempotency applies to the resulting state of the resource on the server, not the exact status code returned to the client." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "HTTP RFC 9110", "note": "Formalizes GET/HEAD/OPTIONS/TRACE as safe; GET/HEAD/PUT/DELETE/OPTIONS/TRACE as idempotent; POST/PATCH as non-idempotent by default." }
+    ],
+    "followUps": [
+      { "question": "When can PATCH be idempotent?", "answer": "When the patch sets absolute values ({\"status\": \"SHIPPED\"}); it is NOT idempotent when applying relative deltas ({\"op\": \"increment\", \"amount\": 10})." },
+      { "question": "Why shouldn't GET have a request body?", "answer": "RFC 9110 discourages bodies in GET because proxies and caches key by URI + headers and may drop or reject GET payloads." },
+      { "question": "How does PUT differ from POST when creating?", "answer": "POST submits to a collection URI (/orders) and the server assigns the new ID; PUT targets the exact resource URI (/orders/42) and replaces or creates it idempotently." }
+    ],
+    "references": [
+      { "title": "RFC 9110: HTTP Semantics — Method Definitions", "url": "https://www.rfc-editor.org/rfc/rfc9110#section-9" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "http-idempotency-compare",
+        "kind": "compare",
+        "title": "Idempotent PUT vs Non-Idempotent POST on Retry",
+        "direction": "LR",
+        "groups": [
+          { "id": "lane-put", "label": "PUT /users/7 (Idempotent)", "tone": "success" },
+          { "id": "lane-post", "label": "POST /orders (Non-Idempotent)", "tone": "danger" }
+        ],
+        "nodes": [
+          { "id": "pu1", "label": "PUT #1 (timeout)", "shape": "rounded", "group": "lane-put", "tone": "compute" },
+          { "id": "pu2", "label": "PUT #2 (retry)", "shape": "rounded", "group": "lane-put", "tone": "compute" },
+          { "id": "pu3", "label": "1 User Row (same)", "shape": "cylinder", "group": "lane-put", "tone": "success" },
+          { "id": "po1", "label": "POST #1 (timeout)", "shape": "rounded", "group": "lane-post", "tone": "compute" },
+          { "id": "po2", "label": "POST #2 (retry)", "shape": "rounded", "group": "lane-post", "tone": "compute" },
+          { "id": "po3", "label": "2 Duplicate Orders!", "shape": "cylinder", "group": "lane-post", "tone": "danger" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "pu1", "to": "pu2", "label": "retry" },
+          { "id": "e2", "from": "pu2", "to": "pu3", "label": "overwrite" },
+          { "id": "e3", "from": "po1", "to": "po2", "label": "retry" },
+          { "id": "e4", "from": "po2", "to": "po3", "label": "insert 2nd!" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "First request times out", "narration": "Both PUT and POST execute on the server, but the client never receives the response.", "highlight": ["pu1", "po1"] },
+          { "id": "s2", "title": "Client retries request", "narration": "Gateway retries both requests identically.", "highlight": ["pu2", "e1", "po2", "e3"] },
+          { "id": "s3", "title": "Final server state", "narration": "PUT leaves exactly 1 identical user state; POST creates 2 orders unless an Idempotency-Key prevents it.", "highlight": ["pu3", "e2", "po3", "e4"] }
+        ]
+      }
+    ]
+  }
+]

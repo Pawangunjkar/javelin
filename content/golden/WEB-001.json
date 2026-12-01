@@ -1,0 +1,275 @@
+{
+  "id": "WEB-001",
+  "topicId": "WEB",
+  "slug": "what-is-spring-mvc-explain-the-request-flow-through-dispatcherservlet",
+  "originalText": "What is Spring MVC? Explain the request flow through DispatcherServlet.",
+  "question": "What is Spring MVC, and how does an HTTP request flow through DispatcherServlet?",
+  "correctionNote": null,
+  "aliases": [
+    "spring mvc request lifecycle",
+    "dispatcherservlet flow",
+    "handlermapping vs handleradapter",
+    "controller vs restcontroller flow"
+  ],
+  "level": "J",
+  "frequency": "high",
+  "fromRealInterview": true,
+  "sourceTags": ["U23", "U38"],
+  "shortAnswer": {
+    "oneLiner": "DispatcherServlet acts as the front controller, delegating to HandlerMapping, HandlerAdapter, the controller, and ViewResolver or HttpMessageConverter.",
+    "answer": "Spring MVC is Spring's servlet-based web framework built around the Front Controller pattern. Every incoming HTTP request first hits DispatcherServlet, which asks HandlerMapping to locate the matching controller method and its HandlerInterceptors as a HandlerExecutionChain. Next, DispatcherServlet delegates execution to a HandlerAdapter, which resolves parameters like @PathVariable and @RequestBody and invokes the controller. For traditional @Controller MVC endpoints returning a view name, DispatcherServlet passes the ModelAndView to a ViewResolver and renders the View, such as Thymeleaf. For @RestController APIs, HttpMessageConverter (typically Jackson) serializes the return value directly to JSON in the HTTP response body, skipping ViewResolver.",
+    "keyPoints": [
+      "DispatcherServlet as Front Controller",
+      "HandlerMapping returns HandlerExecutionChain (handler + interceptors)",
+      "HandlerAdapter resolves args and invokes controller",
+      "ViewResolver + View for @Controller HTML",
+      "HttpMessageConverter (Jackson) for @RestController JSON"
+    ]
+  },
+  "deepAnswer": {
+    "sections": [
+      {
+        "key": "why",
+        "title": "Why Spring MVC Uses a Front Controller",
+        "markdown": "Raw Jakarta Servlets force each endpoint servlet to repeat routing, content negotiation, parameter binding, validation, and exception handling. Spring MVC centralizes cross-cutting HTTP plumbing in a single `DispatcherServlet` so controller classes stay clean POJOs annotated with `@GetMapping` or `@PostMapping`."
+      },
+      {
+        "key": "howItWorks",
+        "title": "Request Lifecycle Step by Step",
+        "markdown": "Each step below corresponds to the animated sequence diagram above:",
+        "steps": [
+          {
+            "stepNumber": 1,
+            "stepId": "s1",
+            "title": "Front controller entry",
+            "detail": "After Servlet Container Filters run, the request reaches DispatcherServlet.doDispatch()."
+          },
+          {
+            "stepNumber": 2,
+            "stepId": "s2",
+            "title": "Find the handler",
+            "detail": "DispatcherServlet queries HandlerMapping (RequestMappingHandlerMapping) and receives a HandlerExecutionChain containing the HandlerMethod and matching HandlerInterceptors."
+          },
+          {
+            "stepNumber": 3,
+            "stepId": "s3",
+            "title": "Invoke the controller",
+            "detail": "Interceptors' preHandle() runs, then HandlerAdapter resolves @PathVariable, @RequestParam, and @RequestBody arguments, validates @Valid payloads, invokes the controller, and returns a ModelAndView (or null if written via HttpMessageConverter)."
+          },
+          {
+            "stepNumber": 4,
+            "stepId": "s4",
+            "title": "Resolve the view",
+            "detail": "For @Controller endpoints returning a logical view name, ViewResolver maps the name (e.g., \"order\") to a concrete View implementation such as ThymeleafView."
+          },
+          {
+            "stepNumber": 5,
+            "stepId": "s5",
+            "title": "Render and respond",
+            "detail": "The View renders HTML from the Model (or HttpMessageConverter writes JSON), interceptors run postHandle() and afterCompletion(), and the servlet container returns 200 OK."
+          }
+        ]
+      },
+      {
+        "key": "diagramWalkthrough",
+        "title": "Diagram Walkthrough",
+        "markdown": "**Life of a request in Spring MVC** traces the exact synchronous message sequence through `DispatcherServlet`. Use the **@Controller vs @RestController** comparison diagram to contrast the HTML `ViewResolver` branch with the REST `HttpMessageConverter` branch.",
+        "diagramIds": ["spring-mvc-request-flow", "controller-vs-restcontroller"]
+      },
+      {
+        "key": "code",
+        "title": "Spring Boot 3 Controller Example",
+        "markdown": "Comparing `@Controller` (view name) and `@RestController` (`@ResponseBody` JSON serialization):"
+      },
+      {
+        "key": "comparison",
+        "title": "@Controller + ViewResolver vs @RestController + HttpMessageConverter",
+        "markdown": "How Spring MVC branches depending on whether `@ResponseBody` / `@RestController` is present:"
+      },
+      {
+        "key": "realWorld",
+        "title": "Production & Servlet Filter Ordering",
+        "markdown": "In Spring Boot 3.x, `DispatcherServletAutoConfiguration` registers `DispatcherServlet` mapped to `/` on the embedded Tomcat/Jetty/Undertow container. Security filters (`SecurityFilterChain` via `DelegatingFilterProxy`) execute **before** `DispatcherServlet`, while Spring `HandlerInterceptor`s run **inside** `DispatcherServlet` around the controller invocation."
+      },
+      {
+        "key": "pitfalls",
+        "title": "Common Pitfalls & Interviewer Traps",
+        "markdown": "Interviewers love testing what happens when `@ResponseBody` is forgotten or where Filters vs Interceptors run."
+      },
+      {
+        "key": "versionNotes",
+        "title": "Version Evolution",
+        "markdown": "Changes across Spring Framework 5, 6, and 7 / Spring Boot 2, 3, and 4:"
+      },
+      {
+        "key": "followUps",
+        "title": "Likely Follow-Up Questions",
+        "markdown": "Common follow-ups after the DispatcherServlet walkthrough:"
+      },
+      {
+        "key": "memoryHook",
+        "title": "Memory Hook",
+        "markdown": "**Receptionist -> Directory -> Translator -> Chef -> Waiter.** `DispatcherServlet` is the receptionist; `HandlerMapping` is the directory; `HandlerAdapter` translates HTTP into Java parameters for the chef (`@Controller`); `ViewResolver` or `HttpMessageConverter` plates the dish as HTML or JSON."
+      },
+      {
+        "key": "references",
+        "title": "Official References",
+        "markdown": "Verified against official Spring Framework documentation:"
+      }
+    ]
+  },
+  "codeExamples": [
+    {
+      "id": "spring-mvc-controllers",
+      "title": "Spring MVC @RestController vs @Controller (Spring Boot 3.x)",
+      "language": "java",
+      "filename": "OrderController.java",
+      "runnableStandalone": false,
+      "code": "import org.springframework.stereotype.Controller;\nimport org.springframework.ui.Model;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController // @Controller + @ResponseBody -> uses HttpMessageConverter (Jackson)\npublic class OrderApiController {\n    @GetMapping(\"/api/orders/{id}\")\n    public OrderDto getOrder(@PathVariable long id) {\n        return new OrderDto(id, \"CONFIRMED\");\n    }\n    public record OrderDto(long id, String status) {}\n}\n\n@Controller // Logical view name -> resolved by ViewResolver\nclass OrderPageController {\n    @GetMapping(\"/orders/{id}\")\n    public String orderPage(@PathVariable long id, Model model) {\n        model.addAttribute(\"orderId\", id);\n        return \"order\"; // resolves to templates/order.html\n    }\n}",
+      "expectedOutput": "GET /api/orders/42 -> 200 OK {\"id\":42,\"status\":\"CONFIRMED\"}\nGET /orders/42     -> 200 OK (rendered HTML from templates/order.html)"
+    }
+  ],
+  "compareTable": {
+    "title": "@Controller + ViewResolver vs @RestController + HttpMessageConverter",
+    "columns": ["Aspect", "@Controller (MVC View)", "@RestController (REST API)"],
+    "rows": [
+      ["Annotations", "@Controller", "@RestController (@Controller + @ResponseBody)"],
+      ["Return Value Meaning", "Logical view name (e.g. \"order\")", "Domain object / DTO / ResponseEntity"],
+      ["Serialization Path", "ViewResolver -> View.render(model)", "RequestResponseBodyMethodProcessor -> HttpMessageConverter"],
+      ["Default Payload", "text/html (Thymeleaf, FreeMarker, etc.)", "application/json (MappingJackson2HttpMessageConverter)"],
+      ["ViewResolver Invoked?", "Yes", "No (skipped completely)"],
+      ["Content Negotiation", "Accept header / view resolver order", "Accept header + produces attribute via HttpMessageConverter"],
+      ["Typical Error Format", "Error HTML view (error.html)", "ProblemDetail (RFC 9457) or JSON error body"]
+    ]
+  },
+  "pitfalls": [
+    {
+      "title": "Trap: Returning a String from @Controller without @ResponseBody",
+      "explanation": "If you return \"hello\" from a @Controller method, ViewResolver searches for a template named hello.html and throws TemplateInputException (or 404) instead of sending plain text."
+    },
+    {
+      "title": "Trap: Confusing Servlet Filters with HandlerInterceptors",
+      "explanation": "Filters belong to the Jakarta Servlet spec and wrap DispatcherServlet itself (unable to see the matched HandlerMethod cleanly). HandlerInterceptors run inside DispatcherServlet with access to the HandlerMethod and ModelAndView."
+    },
+    {
+      "title": "Trap: Swallowing exceptions before HandlerExceptionResolver runs",
+      "explanation": "Catching and ignoring exceptions inside a controller prevents @RestControllerAdvice and Spring 6's ProblemDetail support from producing consistent error responses."
+    }
+  ],
+  "versionNotes": [
+    {
+      "ecosystem": "Spring Framework 6 / Boot 3",
+      "note": "Migrated from javax.servlet.* to jakarta.servlet.*; added RFC 9457 ProblemDetail; RestClient introduced in 6.1."
+    },
+    {
+      "ecosystem": "Spring Framework 7 / Boot 4",
+      "note": "Targets Jakarta Servlet 6.1, adds built-in API versioning in MVC, and adopts Jackson 3 / JSpecify null-safety."
+    }
+  ],
+  "followUps": [
+    {
+      "question": "Why does Spring MVC need both HandlerMapping and HandlerAdapter?",
+      "answer": "HandlerMapping decouples URL matching from execution, while HandlerAdapter decouples DispatcherServlet from how a handler is invoked (annotated @RequestMapping methods vs HttpRequestHandler vs RouterFunction)."
+    },
+    {
+      "question": "What runs first: a Servlet Filter or a HandlerInterceptor?",
+      "answer": "Servlet Filters always run before DispatcherServlet receives the request, whereas HandlerInterceptors execute inside DispatcherServlet right before and after HandlerAdapter invokes the controller."
+    },
+    {
+      "question": "How does Spring MVC handle exceptions thrown by a controller?",
+      "answer": "DispatcherServlet delegates to a chain of HandlerExceptionResolvers—starting with ExceptionHandlerExceptionResolver for @ExceptionHandler and @RestControllerAdvice methods."
+    }
+  ],
+  "references": [
+    {
+      "title": "Spring Framework Reference: Web on Servlet Stack (DispatcherServlet)",
+      "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet.html"
+    },
+    {
+      "title": "Spring Framework Reference: Annotated Controllers",
+      "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller.html"
+    }
+  ],
+  "diagrams": [
+    {
+      "version": 1,
+      "id": "spring-mvc-request-flow",
+      "kind": "sequence",
+      "title": "Life of a request in Spring MVC",
+      "participants": [
+        {"id": "client", "label": "Client", "shape": "actor", "tone": "external"},
+        {"id": "ds",     "label": "DispatcherServlet", "tone": "compute"},
+        {"id": "hm",     "label": "HandlerMapping"},
+        {"id": "ha",     "label": "HandlerAdapter"},
+        {"id": "ctrl",   "label": "@Controller", "tone": "success"},
+        {"id": "vr",     "label": "ViewResolver"},
+        {"id": "view",   "label": "View (Thymeleaf)"}
+      ],
+      "messages": [
+        {"id": "m1",  "from": "client", "to": "ds",   "label": "GET /orders/42"},
+        {"id": "m2",  "from": "ds",     "to": "hm",   "label": "getHandler(req)"},
+        {"id": "m3",  "from": "hm",     "to": "ds",   "label": "HandlerExecutionChain", "reply": true, "note": "handler + interceptors"},
+        {"id": "m4",  "from": "ds",     "to": "ha",   "label": "handle(req, res, handler)"},
+        {"id": "m5",  "from": "ha",     "to": "ctrl", "label": "invoke @GetMapping method", "note": "args resolved: @PathVariable, @RequestBody…"},
+        {"id": "m6",  "from": "ctrl",   "to": "ha",   "label": "view name + Model", "reply": true},
+        {"id": "m7",  "from": "ha",     "to": "ds",   "label": "ModelAndView", "reply": true},
+        {"id": "m8",  "from": "ds",     "to": "vr",   "label": "resolveViewName()"},
+        {"id": "m9",  "from": "vr",     "to": "ds",   "label": "View", "reply": true},
+        {"id": "m10", "from": "ds",     "to": "view", "label": "render(model)"},
+        {"id": "m11", "from": "ds",     "to": "client","label": "200 OK (HTML)", "reply": true}
+      ],
+      "steps": [
+        {"id": "s1", "title": "Front controller", "narration": "Every request enters through one DispatcherServlet, the front controller.", "highlight": ["client","ds","m1"]},
+        {"id": "s2", "title": "Find the handler", "narration": "HandlerMapping matches URL + method to a controller method and attaches the interceptors.", "highlight": ["ds","hm","m2","m3"]},
+        {"id": "s3", "title": "Invoke the controller", "narration": "HandlerAdapter resolves the method arguments, calls the controller, and wraps the result as a ModelAndView.", "highlight": ["ha","ctrl","m4","m5","m6","m7"]},
+        {"id": "s4", "title": "Resolve the view", "narration": "ViewResolver maps the logical view name (\"order\") to a real View such as templates/order.html.", "highlight": ["vr","m8","m9"]},
+        {"id": "s5", "title": "Render and respond", "narration": "The View renders the model to HTML and the response goes back to the client.", "highlight": ["view","m10","m11"]}
+      ]
+    },
+    {
+      "version": 1,
+      "id": "controller-vs-restcontroller",
+      "kind": "compare",
+      "title": "@Controller vs @RestController response path",
+      "direction": "LR",
+      "groups": [
+        {"id": "lane-mvc",  "label": "@Controller + ViewResolver (HTML)", "tone": "compute"},
+        {"id": "lane-rest", "label": "@RestController + HttpMessageConverter", "tone": "success"}
+      ],
+      "nodes": [
+        {"id": "mvc-ctrl",   "label": "@Controller",       "sublabel": "returns \"order\"", "shape": "rounded", "group": "lane-mvc",  "tone": "compute"},
+        {"id": "mvc-vr",     "label": "ViewResolver",      "sublabel": "maps logical name",  "shape": "rounded", "group": "lane-mvc",  "tone": "compute"},
+        {"id": "mvc-view",   "label": "Thymeleaf View",    "sublabel": "renders 200 HTML",   "shape": "doc",     "group": "lane-mvc",  "tone": "compute"},
+        {"id": "rest-ctrl",  "label": "@RestController",   "sublabel": "includes @ResponseBody", "shape": "rounded", "group": "lane-rest", "tone": "success"},
+        {"id": "rest-conv",  "label": "HttpMessageConverter", "sublabel": "Jackson ObjectMapper", "shape": "rounded", "group": "lane-rest", "tone": "success"},
+        {"id": "rest-json",  "label": "HTTP Response",     "sublabel": "200 application/json", "shape": "doc",   "group": "lane-rest", "tone": "success"}
+      ],
+      "edges": [
+        {"id": "me1", "from": "mvc-ctrl",  "to": "mvc-vr",    "label": "view name"},
+        {"id": "me2", "from": "mvc-vr",    "to": "mvc-view",  "label": "render(model)"},
+        {"id": "re1", "from": "rest-ctrl", "to": "rest-conv", "label": "OrderDto"},
+        {"id": "re2", "from": "rest-conv", "to": "rest-json", "label": "write JSON"}
+      ],
+      "steps": [
+        {
+          "id": "cs1",
+          "title": "Controller returns result",
+          "narration": "@Controller returns a logical view name + Model, whereas @RestController (with @ResponseBody) returns a DTO directly.",
+          "highlight": ["mvc-ctrl", "rest-ctrl"]
+        },
+        {
+          "id": "cs2",
+          "title": "ViewResolver vs MessageConverter",
+          "narration": "DispatcherServlet sends @Controller output to ViewResolver, while HandlerAdapter writes @RestController output via Jackson HttpMessageConverter.",
+          "highlight": ["mvc-vr", "me1", "rest-conv", "re1"]
+        },
+        {
+          "id": "cs3",
+          "title": "Final HTTP body",
+          "narration": "View renders HTML for the browser; HttpMessageConverter writes JSON directly to the HTTP response stream (no ViewResolver involved).",
+          "highlight": ["mvc-view", "me2", "rest-json", "re2"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+You are revising ONLY the failing sections or diagrams based on the deterministic validation errors and reviewer's fix list.
+Preserve passing sections unchanged. Return ONLY the revised payload matching the schema.

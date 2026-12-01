@@ -1,26 +1,149 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f8fafc;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #d97706;
+  --accent-fg: #ffffff;
+  --accent-soft: #fef3c7;
+  --cyan: #0284c7;
+  --cyan-soft: #e0f2fe;
+  --grid-line: rgba(15, 23, 42, 0.045);
+
+  /* JDiagram v1 Semantic Tone Tokens (Light Mode, color-blind safe) */
+  --tone-compute-bg: #eff6ff;
+  --tone-compute-border: #2563eb;
+  --tone-compute-fg: #1e3a8a;
+
+  --tone-memory-bg: #f5f3ff;
+  --tone-memory-border: #7c3aed;
+  --tone-memory-fg: #4c1d95;
+
+  --tone-storage-bg: #ecfeff;
+  --tone-storage-border: #0891b2;
+  --tone-storage-fg: #164e63;
+
+  --tone-network-bg: #fffbeb;
+  --tone-network-border: #d97706;
+  --tone-network-fg: #78350f;
+
+  --tone-external-bg: #f1f5f9;
+  --tone-external-border: #475569;
+  --tone-external-fg: #1e293b;
+
+  --tone-success-bg: #ecfdf5;
+  --tone-success-border: #059669;
+  --tone-success-fg: #064e3b;
+
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-border: #dc2626;
+  --tone-danger-fg: #7f1d1d;
+
+  --tone-warning-bg: #fff7ed;
+  --tone-warning-border: #ea580c;
+  --tone-warning-fg: #7c2d12;
+
+  --tone-neutral-bg: #f8fafc;
+  --tone-neutral-border: #64748b;
+  --tone-neutral-fg: #0f172a;
+}
+
+.dark {
+  --bg: #080c14;
+  --bg-elevated: #0f1623;
+  --bg-subtle: #161f30;
+  --fg: #f1f5f9;
+  --fg-muted: #94a3b8;
+  --border: #1e293b;
+  --border-strong: #334155;
+  --accent: #f59e0b;
+  --accent-fg: #080c14;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --cyan: #38bdf8;
+  --cyan-soft: rgba(56, 189, 248, 0.14);
+  --grid-line: rgba(148, 163, 184, 0.06);
+
+  /* JDiagram v1 Semantic Tone Tokens (Dark Mode, color-blind safe) */
+  --tone-compute-bg: rgba(37, 99, 235, 0.16);
+  --tone-compute-border: #60a5fa;
+  --tone-compute-fg: #dbeafe;
+
+  --tone-memory-bg: rgba(124, 58, 237, 0.18);
+  --tone-memory-border: #a78bfa;
+  --tone-memory-fg: #ede9fe;
+
+  --tone-storage-bg: rgba(8, 145, 178, 0.18);
+  --tone-storage-border: #22d3ee;
+  --tone-storage-fg: #cffafe;
+
+  --tone-network-bg: rgba(217, 119, 6, 0.18);
+  --tone-network-border: #fbbf24;
+  --tone-network-fg: #fef3c7;
+
+  --tone-external-bg: rgba(71, 85, 105, 0.22);
+  --tone-external-border: #94a3b8;
+  --tone-external-fg: #e2e8f0;
+
+  --tone-success-bg: rgba(5, 150, 105, 0.18);
+  --tone-success-border: #34d399;
+  --tone-success-fg: #d1fae5;
+
+  --tone-danger-bg: rgba(220, 38, 38, 0.18);
+  --tone-danger-border: #f87171;
+  --tone-danger-fg: #fee2e2;
+
+  --tone-warning-bg: rgba(234, 88, 12, 0.18);
+  --tone-warning-border: #fb923c;
+  --tone-warning-fg: #ffedd5;
+
+  --tone-neutral-bg: rgba(30, 41, 59, 0.6);
+  --tone-neutral-border: #64748b;
+  --tone-neutral-fg: #f1f5f9;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-surface: var(--bg-elevated);
+  --color-subtle: var(--bg-subtle);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --font-display: var(--font-space-grotesk);
+  --font-sans: var(--font-plus-jakarta);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
+
+.bg-blueprint-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Shiki dual-theme variables */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+  background-color: transparent !important;
+}
+
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark);
+  background-color: transparent !important;
+}
+

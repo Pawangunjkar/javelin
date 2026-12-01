@@ -1,0 +1,102 @@
+[
+  {
+    "id": "MS-006",
+    "topicId": "MS",
+    "slug": "circuit-breaker-with-resilience4j-closed-open-and-half-open-states-retry-bulkhead-timeout-fallback",
+    "originalText": "Circuit breaker with Resilience4j: closed, open and half-open states; retry, bulkhead, timeout, fallback.",
+    "question": "How does a Resilience4j Circuit Breaker work across CLOSED, OPEN, and HALF_OPEN states, and how do Retry, Bulkhead, TimeLimiter, and Fallback combine?",
+    "correctionNote": null,
+    "aliases": ["resilience4j circuit breaker", "closed open half open states", "hystrix vs resilience4j"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Resilience4j Circuit Breaker tracks sliding-window failure rates across CLOSED, OPEN (fail fast to fallback), and HALF_OPEN (probe recovery) states.",
+      "answer": "Resilience4j replaces legacy Hystrix as a lightweight, functional resilience library for Spring Boot 3. Its Circuit Breaker uses a sliding window (count-based or time-based) in the CLOSED state to monitor failure rate and slow-call rate. When the failure threshold (for example 50%) is breached, it trips to OPEN, immediately rejecting calls with CallNotPermittedException and routing to your fallback method—protecting downstream services and your own thread pool from cascading failure. After waitDurationInOpenState, it enters HALF_OPEN and allows a limited number of probe calls. If probes succeed, it resets to CLOSED; if they fail, it trips back to OPEN. In production, pair Circuit Breaker with TimeLimiter (timeouts), Bulkhead (concurrency isolation), and bounded Retry (only on idempotent operations).",
+      "keyPoints": [
+        "CLOSED -> OPEN (failure/slow rate threshold) -> HALF_OPEN (wait duration)",
+        "Fail fast in OPEN state -> executes Fallback",
+        "Hystrix is deprecated/maintenance; Resilience4j is modern standard",
+        "Decorator order: Retry -> CircuitBreaker -> RateLimiter -> TimeLimiter -> Bulkhead",
+        "Only retry idempotent operations with jitter"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        { "key": "why", "title": "Why Circuit Breakers Prevent Cascading Failures", "markdown": "When a downstream payment or inventory service stalls, retrying blindly exhausts all caller threads and connection pools across the cluster. Failing fast in `OPEN` state preserves caller capacity and triggers graceful degradation via fallback." },
+        {
+          "key": "howItWorks",
+          "title": "Circuit Breaker State Machine",
+          "markdown": "Follow the transitions between `CLOSED`, `OPEN`, and `HALF_OPEN`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "CLOSED (normal traffic)", "detail": "Calls flow normally while a ring-buffer sliding window records failures and slow calls." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Trip to OPEN", "detail": "Once failureRate >= threshold (e.g., 50% over minimumNumberOfCalls), state switches to OPEN." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Fail fast to Fallback", "detail": "During OPEN, calls skip the remote service and invoke fallback immediately." },
+            { "stepNumber": 4, "stepId": "s4", "title": "HALF_OPEN probe", "detail": "After waitDurationInOpenState, permittedNumberOfCallsInHalfOpenState probes test recovery -> CLOSED or back to OPEN." }
+          ]
+        },
+        { "key": "diagramWalkthrough", "title": "Diagram Walkthrough", "markdown": "Step through the `state` diagram for `CLOSED`, `OPEN`, and `HALF_OPEN`.", "diagramIds": ["resilience4j-cb-state"] },
+        { "key": "code", "title": "Spring Boot 3 + Resilience4j Annotation Example", "markdown": "Combining `@CircuitBreaker`, `@Retry`, and fallback:" },
+        { "key": "realWorld", "title": "Default Aspect Ordering in Resilience4j", "markdown": "In Resilience4j Spring Boot starter, default execution order (outer to inner) is `Retry ( CircuitBreaker ( RateLimiter ( TimeLimiter ( Bulkhead ( target )))))`. That ensures retries see `CallNotPermittedException` or count toward the breaker's sliding window cleanly." },
+        { "key": "pitfalls", "title": "Common Pitfalls & Interviewer Traps", "markdown": "Retrying non-idempotent `POST` calls without an `Idempotency-Key` causes duplicate charges, and retry storms without exponential backoff + jitter amplify outages." },
+        { "key": "versionNotes", "title": "Version Evolution", "markdown": "Resilience4j 2.x targets Java 17+ / Spring Boot 3.x cleanly." },
+        { "key": "followUps", "title": "Likely Follow-Up Questions", "markdown": "Common follow-ups:" },
+        { "key": "memoryHook", "title": "Memory Hook", "markdown": "**Home electrical breaker:** **CLOSED** = power flows; **OPEN** = tripped safe; **HALF_OPEN** = flipping the switch once to test if the short is fixed." },
+        { "key": "references", "title": "Official References", "markdown": "Verified against Resilience4j & Spring Cloud Circuit Breaker docs:" }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "resilience4j-cb-code",
+        "title": "Resilience4j @CircuitBreaker + Fallback (Spring Boot 3.x)",
+        "language": "java",
+        "filename": "InventoryClient.java",
+        "runnableStandalone": false,
+        "code": "import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;\nimport io.github.resilience4j.retry.annotation.Retry;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class InventoryClient {\n    @Retry(name = \"inventory\")\n    @CircuitBreaker(name = \"inventory\", fallbackMethod = \"fallbackStock\")\n    public int checkStock(String sku) {\n        throw new RuntimeException(\"Downstream timeout\");\n    }\n\n    private int fallbackStock(String sku, Throwable ex) {\n        return 0; // graceful degraded response\n    }\n}",
+        "expectedOutput": "After failure threshold -> OPEN -> fallbackStock returns 0 immediately"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      { "title": "Trap: Using Netflix Hystrix in new Spring Boot 3 services", "explanation": "Netflix Hystrix entered maintenance mode years ago and was removed from modern Spring Cloud. Use Resilience4j." }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Spring Boot 3 / Resilience4j 2.x", "note": "Uses jakarta.* and Micrometer observation metrics out of the box." }
+    ],
+    "followUps": [
+      { "question": "What is the difference between a Semaphore Bulkhead and a ThreadPool Bulkhead?", "answer": "SemaphoreBulkhead limits concurrent calls using a non-blocking semaphore on the caller thread; ThreadPoolBulkhead isolates calls onto a dedicated bounded thread pool (useful with CompletableFuture/TimeLimiter)." },
+      { "question": "What happens if your fallback method signature doesn't match?", "answer": "Resilience4j throws NoSuchMethodException at runtime—fallback must match parameters + return type plus an optional Throwable parameter." },
+      { "question": "Count-based vs Time-based sliding window?", "answer": "Count-based evaluates the last N calls; time-based evaluates all calls in the last N seconds." }
+    ],
+    "references": [
+      { "title": "Resilience4j CircuitBreaker Documentation", "url": "https://resilience4j.readme.io/docs/circuitbreaker" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "resilience4j-cb-state",
+        "kind": "state",
+        "title": "Resilience4j Circuit Breaker State Machine",
+        "direction": "LR",
+        "nodes": [
+          { "id": "closed", "label": "CLOSED", "sublabel": "sliding window ok", "shape": "rounded", "tone": "success" },
+          { "id": "open", "label": "OPEN", "sublabel": "fail fast -> fallback", "shape": "rounded", "tone": "danger" },
+          { "id": "half", "label": "HALF_OPEN", "sublabel": "allow N probe calls", "shape": "rounded", "tone": "warning" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "closed", "to": "open", "label": "failureRate >= 50%" },
+          { "id": "e2", "from": "open", "to": "half", "label": "waitDuration elapsed" },
+          { "id": "e3", "from": "half", "to": "closed", "label": "probes succeed", "style": "dashed" },
+          { "id": "e4", "from": "half", "to": "open", "label": "probes fail", "style": "dotted" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Normal CLOSED state", "narration": "Requests pass through to downstream while the sliding window records success/failure rates.", "highlight": ["closed"] },
+          { "id": "s2", "title": "Trip to OPEN", "narration": "When failure or slow-call rate exceeds threshold, the breaker opens and routes all calls to fallback.", "highlight": ["closed", "open", "e1"] },
+          { "id": "s3", "title": "Wait & enter HALF_OPEN", "narration": "After waitDurationInOpenState expires, the breaker moves to HALF_OPEN and admits limited probe calls.", "highlight": ["open", "half", "e2"] },
+          { "id": "s4", "title": "Recover or re-trip", "narration": "Healthy probes close the circuit; failing probes immediately re-open it.", "highlight": ["half", "closed", "open", "e3", "e4"] }
+        ]
+      }
+    ]
+  }
+]
