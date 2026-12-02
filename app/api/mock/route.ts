@@ -1,14 +1,16 @@
 import { NextResponse } from 'next/server';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
-import { getQuestionDetail } from '@/lib/db/queries';
+import { generateStructured } from '@/lib/ai/llm';
+import { evaluateOfflineMockAnswer } from '@/lib/ai/offline-mock';
+import { getQuestionDetailUncached } from '@/lib/db/queries';
 import {
   canSpendRuntimeUsd,
   checkRateLimit,
+  hasRuntimeLlmKey,
   isFeatureMockEnabled,
   recordRuntimeSpend,
 } from '@/lib/runtime/guards';
-import { generateStructured } from '@/lib/ai/llm';
 
 export const maxDuration = 60;
 
@@ -23,20 +25,8 @@ const MockEvalSchema = z.object({
 export async function POST(request: Request) {
   if (!isFeatureMockEnabled()) {
     return NextResponse.json(
-      { error: 'Mock Interview is disabled (FEATURE_MOCK != true).' },
+      { error: 'Mock Interview is disabled (FEATURE_MOCK=false).' },
       { status: 403 }
-    );
-  }
-
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
-  if (!(await checkRateLimit(ip))) {
-    return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
-  }
-  if (!canSpendRuntimeUsd()) {
-    return NextResponse.json(
-      { error: 'Daily runtime AI budget cap reached' },
-      { status: 429 }
     );
   }
 
@@ -51,32 +41,42 @@ export async function POST(request: Request) {
     );
   }
 
-  const detail = await getQuestionDetail(body.questionId);
+  const detail = await getQuestionDetailUncached(body.questionId);
   if (!detail?.answer) {
     return NextResponse.json({ error: 'Question answer not found' }, { status: 404 });
   }
 
-  const res = await generateStructured('runtime', MockEvalSchema, [
-    new SystemMessage(
-      'Evaluate the candidate interview answer against the expected keyPoints and reference answer. Score 0-10 and ask one realistic follow-up.'
-    ),
-    new HumanMessage(
-      JSON.stringify({
-        question: detail.question.question,
-        expectedKeyPoints: detail.answer.shortAnswer.keyPoints,
-        referenceAnswer: detail.answer.shortAnswer.answer,
-        candidateAnswer: body.userAnswer.slice(0, 2000),
-      })
-    ),
-  ]);
-  recordRuntimeSpend(res.estCostUsd);
+  // Use external LLM when explicitly enabled AND an API key is configured; otherwise grade locally
+  if (process.env.FEATURE_MOCK === 'true' && hasRuntimeLlmKey()) {
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+    if ((await checkRateLimit(ip)) && canSpendRuntimeUsd()) {
+      const res = await generateStructured('runtime', MockEvalSchema, [
+        new SystemMessage(
+          'Evaluate the candidate interview answer against the expected keyPoints and reference answer. Score 0-10 and ask one realistic follow-up.'
+        ),
+        new HumanMessage(
+          JSON.stringify({
+            question: detail.question.question,
+            expectedKeyPoints: detail.answer.shortAnswer.keyPoints,
+            referenceAnswer: detail.answer.shortAnswer.answer,
+            candidateAnswer: body.userAnswer.slice(0, 2000),
+          })
+        ),
+      ]);
+      recordRuntimeSpend(res.estCostUsd);
 
-  if (!res.ok || !res.data) {
-    return NextResponse.json(
-      { error: res.error ?? 'Evaluation failed' },
-      { status: 500 }
-    );
+      if (res.ok && res.data) {
+        return NextResponse.json({
+          mode: 'ai-rubric',
+          ...res.data,
+          followUpAnswer: detail.answer.followUps[0]?.answer ?? null,
+          referenceAnswer: detail.answer.shortAnswer.answer,
+          oneLiner: detail.answer.shortAnswer.oneLiner,
+        });
+      }
+    }
   }
 
-  return NextResponse.json(res.data);
+  return NextResponse.json(evaluateOfflineMockAnswer(detail, body.userAnswer));
 }

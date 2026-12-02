@@ -496,5 +496,756 @@
         ]
       }
     ]
+  },
+  {
+    "id": "CON-002",
+    "topicId": "CON",
+    "slug": "how-many-ways-can-you-create-a-thread-in-java",
+    "originalText": "How many ways can you create a thread in Java?",
+    "question": "How many ways can you create and run concurrent tasks in Java, and which should you prefer?",
+    "correctionNote": null,
+    "aliases": ["ways to create thread in java", "runnable vs thread", "thread.ofvirtual java 21"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U24"],
+    "shortAnswer": {
+      "oneLiner": "Five common ways: extend Thread, implement Runnable, submit Callable to ExecutorService, compose CompletableFuture, or launch Java 21 virtual threads (Thread.ofVirtual).",
+      "answer": "In Java you can create and run concurrent work in five main ways: (1) subclass `Thread` and override `run()` (rarely recommended because Java has single class inheritance and tightly couples task logic to thread lifecycle); (2) implement `Runnable` and pass it to `new Thread(task)` or an executor; (3) implement `Callable<V>` and submit to an `ExecutorService` to get a `Future<V>` with return values and checked exceptions; (4) use `CompletableFuture.supplyAsync(...)` for composable non-blocking pipelines; and (5) in Java 21+, create lightweight virtual threads via `Thread.ofVirtual().start(task)` or `Executors.newVirtualThreadPerTaskExecutor()`. In production, always separate the **task** (`Runnable`/`Callable`) from **execution** (`ExecutorService` or virtual threads).",
+      "keyPoints": [
+        "Extend Thread vs implement Runnable (prefer Runnable: decouples task from thread)",
+        "Callable<V> + ExecutorService returns Future<V> and throws checked exceptions",
+        "CompletableFuture.supplyAsync() enables non-blocking async composition",
+        "Java 21 Thread.ofVirtual() / newVirtualThreadPerTaskExecutor() for high-throughput I/O"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Separating Task from Execution Engine Matters",
+          "markdown": "Extending `Thread` wastes your single superclass slot and forces spawning an expensive OS thread per task. Implementing `Runnable`/`Callable` lets the same task run on a fixed pool, `ForkJoinPool`, or Java 21 virtual thread executor."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Five Ways Compared",
+          "markdown": "Trace how Java evolved from manual `Thread` subclassing to structured virtual threads:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Extend Thread (Legacy)", "detail": "Couples task to OS thread; call start() (never run() directly, which runs on caller thread)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Implement Runnable", "detail": "Functional interface void run(); separates task logic and works with lambdas and executors." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Callable + ExecutorService", "detail": "V call() throws Exception; submitted to pooled threads returning Future<V>." },
+            { "stepNumber": 4, "stepId": "s4", "title": "CompletableFuture / Virtual Threads", "detail": "CompletableFuture composes async stages; Java 21 Thread.ofVirtual() scales I/O to millions." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare legacy `extends Thread` vs modern task + executor/virtual-thread decoupling.",
+          "diagramIds": ["thread-creation-compare"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Running `Runnable`, `Callable` + `ExecutorService`, and `Thread.ofVirtual()` in Java 21:"
+        },
+        {
+          "key": "comparison",
+          "title": "Ways to Create & Run Threads in Java",
+          "markdown": "Comparison across inheritance, return values, and Java 21 best practices:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Spring Boot 3.2+ Virtual Threads",
+          "markdown": "In Spring Boot 3.2+, setting `spring.threads.virtual.enabled=true` switches Tomcat/Jetty and `@Async` executors to virtual threads automatically."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Calling `thread.run()` instead of `thread.start()` executes `run()` synchronously on the **current** thread without starting a new thread!"
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Concurrency API progression:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Don't subclass the driver (`Thread`)—hand a job (`Runnable`/`Callable`) to a dispatcher (`ExecutorService` or `Thread.ofVirtual`).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 Thread & Executors Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "thread-creation-demo",
+        "title": "Runnable, Callable, and Virtual Thread (Java 21)",
+        "language": "java",
+        "filename": "ThreadWaysDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.concurrent.Callable;\nimport java.util.concurrent.Executors;\n\npublic class ThreadWaysDemo {\n    public static void main(String[] args) throws Exception {\n        Runnable r = () -> System.out.println(\"Virtual: \" + Thread.currentThread().isVirtual());\n        Thread vt = Thread.ofVirtual().start(r);\n        vt.join();\n\n        Callable<Integer> c = () -> 21 + 21;\n        try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {\n            System.out.println(\"Callable result: \" + exec.submit(c).get());\n        }\n    }\n}",
+        "expectedOutput": "Virtual: true\nCallable result: 42"
+      }
+    ],
+    "compareTable": {
+      "title": "Ways to Create & Run Threads in Java",
+      "columns": ["Approach", "Return Value?", "Checked Exceptions?", "Thread Reuse / Scale", "Java Version", "Recommendation"],
+      "rows": [
+        ["extends Thread", "No", "No", "1 OS thread per instance", "Java 1.0", "Avoid (wastes single inheritance)"],
+        ["implements Runnable", "No", "No", "Works with pools & virtual threads", "Java 1.0 / 8+", "Good for fire-and-forget tasks"],
+        ["Callable + ExecutorService", "Yes (Future<V>)", "Yes", "Pooled OS or virtual threads", "Java 5+", "Standard for task results"],
+        ["CompletableFuture", "Yes (non-blocking)", "Wrapped in CompletionException", "ForkJoinPool / custom Executor", "Java 8+", "Best for async fan-out/fan-in"],
+        ["Thread.ofVirtual().start()", "No (joinable)", "No", "Millions of lightweight tasks", "Java 21 LTS", "Ideal for blocking I/O tasks"],
+        ["newVirtualThreadPerTaskExecutor", "Yes (Future<V>)", "Yes", "Auto-closes with try-with-resources", "Java 21 LTS", "Modern default for I/O services"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Calling t.run() instead of t.start()",
+        "explanation": "`t.start()` asks the JVM to schedule a new thread and invoke `run()` there. Calling `t.run()` directly runs on the caller's thread with no concurrency."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 5 / 8", "note": "ExecutorService + Callable (Java 5) and CompletableFuture (Java 8) decoupled task submission from raw Thread creation." },
+      { "ecosystem": "Java 21 LTS", "note": "Thread.ofVirtual() and AutoCloseable ExecutorService (try-with-resources) introduced." }
+    ],
+    "followUps": [
+      { "question": "Why is implementing `Runnable` preferred over extending `Thread`?", "answer": "Java only allows single class inheritance, Runnable cleanly separates task logic from thread lifecycle, and Runnable tasks can be submitted to thread pools or virtual thread executors." },
+      { "question": "Can you call `start()` twice on the same `Thread` instance?", "answer": "No—calling `start()` a second time throws `IllegalThreadStateException`, even after the thread has terminated." },
+      { "question": "What happens if an uncaught exception escapes `run()`?", "answer": "The thread terminates and invokes its `UncaughtExceptionHandler` (or prints to stderr); for `ExecutorService.submit()`, the exception is captured inside the returned `Future` until `.get()` is called." }
+    ],
+    "references": [
+      { "title": "Java 21 Thread.Builder Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.Builder.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "thread-creation-compare",
+        "kind": "compare",
+        "title": "Legacy Thread Subclass vs Modern Task + Executor",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_leg", "label": "Tightly Coupled (Legacy)", "tone": "danger" },
+          { "id": "g_mod", "label": "Decoupled Task + Executor", "tone": "success" }
+        ],
+        "nodes": [
+          { "id": "l1", "label": "class Job extends Thread", "sublabel": "uses single inheritance", "shape": "rounded", "tone": "warning", "group": "g_leg" },
+          { "id": "l2", "label": "new Job().start()", "sublabel": "1 OS thread per job", "shape": "rounded", "tone": "danger", "group": "g_leg" },
+          { "id": "m1", "label": "Runnable / Callable<V>", "sublabel": "pure task logic", "shape": "rounded", "tone": "compute", "group": "g_mod" },
+          { "id": "m2", "label": "ExecutorService / Loom", "sublabel": "pooled or virtual threads", "shape": "rounded", "tone": "success", "group": "g_mod" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "l1", "to": "l2" },
+          { "id": "e2", "from": "m1", "to": "m2" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Define task", "narration": "Subclassing Thread couples job logic to Thread; Runnable/Callable keeps task logic pure.", "highlight": ["l1", "m1"] },
+          { "id": "s2", "title": "Schedule execution", "narration": "new Job().start() spawns a raw OS thread, whereas ExecutorService / Thread.ofVirtual() scales cleanly.", "highlight": ["l2", "m2", "e1", "e2"] },
+          { "id": "s3", "title": "Production choice", "narration": "Use Callable/Runnable + ExecutorService or Java 21 virtual threads in production.", "highlight": ["m1", "m2", "l2"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CON-004",
+    "topicId": "CON",
+    "slug": "sleep-vs-wait-vs-join-vs-yield-and-notify-vs-notifyall",
+    "originalText": "sleep() vs wait() vs join() vs yield(), and notify() vs notifyAll().",
+    "question": "Compare `sleep()`, `wait()`, `join()`, and `yield()`, plus `notify()` vs `notifyAll()`.",
+    "correctionNote": null,
+    "aliases": ["sleep vs wait java", "wait notify notifyall", "spurious wakeup while loop"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U44"],
+    "shortAnswer": {
+      "oneLiner": "`wait()` (on Object) releases the monitor lock until notified, `sleep()` pauses without releasing locks, `join()` waits for another thread to finish, and `yield()` hints to the OS scheduler.",
+      "answer": "`Thread.sleep(ms)` pauses the current thread for a fixed duration **without releasing any held locks** (`TIMED_WAITING`). `Object.wait()` **releases the monitor lock** on that object and suspends the thread until another thread calls `notify()` or `notifyAll()` on the same object—so `wait()`, `notify()`, and `notifyAll()` **must** be called inside a `synchronized(obj)` block or `IllegalMonitorStateException` is thrown. Always call `wait()` inside a `while (!condition)` loop (never `if`) to guard against **spurious wakeups**. `t.join()` pauses the caller until thread `t` terminates. `Thread.yield()` is merely an advisory hint to the scheduler. `notify()` wakes one arbitrary waiting thread, whereas `notifyAll()` wakes all threads waiting on that monitor (safer when different conditions share one lock).",
+      "keyPoints": [
+        "sleep(): Thread static method, keeps locks, TIMED_WAITING",
+        "wait(): Object method, releases monitor lock, must hold synchronized(obj)",
+        "Always call wait() inside a while (!condition) loop against spurious wakeups",
+        "join(): waits for target thread to reach TERMINATED",
+        "notify() wakes one arbitrary waiter; notifyAll() wakes all waiters on that monitor"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Lock Release Separates sleep() from wait()",
+          "markdown": "If Thread A held a queue lock and called `Thread.sleep(1000)` waiting for a producer, the producer could never acquire the lock to add an item—causing a deadlock! `wait()` solves this by atomically releasing the monitor and entering the wait set."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Monitor Entry, Wait Set, and Re-Acquisition",
+          "markdown": "Trace the `wait()` / `notifyAll()` handshake:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Consumer acquires monitor", "detail": "Consumer enters synchronized(lock), sees queue empty, and calls lock.wait()." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Release monitor & sleep", "detail": "JVM moves Consumer to lock's wait set and releases the monitor so Producer can enter." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Producer updates & notifies", "detail": "Producer enters synchronized(lock), adds item, calls lock.notifyAll(), and exits synchronized." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Re-acquire & re-check while loop", "detail": "Consumer re-acquires the monitor before wait() returns and re-checks the while(!ready) condition." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Watch the monitor lock handoff between Consumer, Monitor, and Producer during `wait()` / `notifyAll()`.",
+          "diagramIds": ["wait-notify-sequence"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Proper `while` loop around `wait()` with `notifyAll()` and `join()`:"
+        },
+        {
+          "key": "comparison",
+          "title": "sleep() vs wait() vs join() vs yield()",
+          "markdown": "Complete comparison:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Prefer Higher-Level Concurrency Utilities",
+          "markdown": "In modern Java, prefer `BlockingQueue`, `CompletableFuture`, `CountDownLatch`, or `ReentrantLock.newCondition()` (which supports multiple separate wait queues per lock) over raw `wait`/`notify`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Using `if (!ready) lock.wait();` instead of `while (!ready) lock.wait();` fails on spurious OS wakeups or when another consumer grabs the item first."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Modern replacements:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**`sleep()` hugs its pillow (keeps locks); `wait()` drops its keys (releases monitor); `join()` waits at the finish line.**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 Object.wait Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "wait-notify-demo",
+        "title": "Safe while-loop wait() / notifyAll() + join() (Java 21)",
+        "language": "java",
+        "filename": "WaitNotifyDemo.java",
+        "runnableStandalone": true,
+        "code": "public class WaitNotifyDemo {\n    static final Object LOCK = new Object();\n    static boolean ready = false;\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread worker = new Thread(() -> {\n            synchronized (LOCK) {\n                while (!ready) {\n                    try { LOCK.wait(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }\n                }\n                System.out.println(\"Signal received!\");\n            }\n        });\n        worker.start();\n        Thread.sleep(20);\n        synchronized (LOCK) {\n            ready = true;\n            LOCK.notifyAll();\n        }\n        worker.join();\n    }\n}",
+        "expectedOutput": "Signal received!"
+      }
+    ],
+    "compareTable": {
+      "title": "sleep() vs wait() vs join() vs yield()",
+      "columns": ["Method", "Defined On", "Releases Held Locks?", "Must Hold Monitor?", "Wake-Up Trigger", "Resulting Thread.State"],
+      "rows": [
+        ["sleep(ms)", "Thread (static)", "No (keeps all locks)", "No", "Timer expires or interrupt()", "TIMED_WAITING"],
+        ["wait() / wait(ms)", "Object (instance)", "Yes (releases THAT monitor)", "Yes (else IllegalMonitorStateException)", "notify()/notifyAll() or timeout", "WAITING / TIMED_WAITING"],
+        ["join() / join(ms)", "Thread (instance)", "No (releases only target Thread monitor)", "No", "Target thread terminates", "WAITING / TIMED_WAITING"],
+        ["yield()", "Thread (static)", "No", "No", "Scheduler hint only (may do nothing)", "Stays RUNNABLE"],
+        ["notify()", "Object (instance)", "Not until exiting synchronized", "Yes", "Wakes 1 arbitrary waiter", "Waiter moves to BLOCKED"],
+        ["notifyAll()", "Object (instance)", "Not until exiting synchronized", "Yes", "Wakes all waiters on monitor", "Waiters contend (BLOCKED)"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Calling wait() or notify() outside synchronized",
+        "explanation": "Calling wait/notify without owning the target object's monitor immediately throws `IllegalMonitorStateException`."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 5+", "note": "java.util.concurrent Condition, BlockingQueue, and CountDownLatch provide safer, multi-condition coordination." }
+    ],
+    "followUps": [
+      { "question": "Why are `wait()`, `notify()`, and `notifyAll()` defined on `Object` instead of `Thread`?", "answer": "Because in Java every object has an intrinsic monitor lock, and threads coordinate on shared lock objects—not on Thread instances." },
+      { "question": "Does `notify()` immediately release the monitor lock?", "answer": "No! The notifying thread keeps the monitor until it exits the `synchronized` block; only then can a woken thread re-acquire the monitor and proceed." },
+      { "question": "When can `notify()` cause a missed-signal / deadlock bug that `notifyAll()` avoids?", "answer": "When producers and consumers (or threads with different predicates) wait on the same lock, `notify()` might wake another producer instead of a consumer, leaving everyone stuck." }
+    ],
+    "references": [
+      { "title": "Java 21 Object.wait() Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html#wait()" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "wait-notify-sequence",
+        "kind": "sequence",
+        "title": "Monitor Handshake: wait() and notifyAll()",
+        "participants": [
+          { "id": "cons", "label": "Consumer Thread", "shape": "actor", "tone": "compute" },
+          { "id": "mon", "label": "Object Monitor", "shape": "rect", "tone": "memory" },
+          { "id": "prod", "label": "Producer Thread", "shape": "actor", "tone": "success" }
+        ],
+        "messages": [
+          { "id": "m1", "from": "cons", "to": "mon", "label": "1. enter synchronized(lock)" },
+          { "id": "m2", "from": "cons", "to": "mon", "label": "2. lock.wait() -> release lock" },
+          { "id": "m3", "from": "prod", "to": "mon", "label": "3. acquire lock & produce" },
+          { "id": "m4", "from": "prod", "to": "mon", "label": "4. notifyAll() & exit sync" },
+          { "id": "m5", "from": "mon", "to": "cons", "label": "5. re-acquire & re-check while", "reply": true }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Consumer enters monitor", "narration": "Consumer acquires the monitor and sees the predicate (!ready) is false.", "highlight": ["cons", "mon", "m1"] },
+          { "id": "s2", "title": "wait() releases lock", "narration": "Consumer calls lock.wait(), releasing the monitor and entering WAITING state.", "highlight": ["m2"] },
+          { "id": "s3", "title": "Producer acquires & notifies", "narration": "Producer acquires the freed monitor, sets ready = true, calls notifyAll(), and exits.", "highlight": ["prod", "m3", "m4"] },
+          { "id": "s4", "title": "Re-acquire & check while", "narration": "Consumer re-acquires the monitor before returning from wait() and re-checks while (!ready).", "highlight": ["m5"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CON-005",
+    "topicId": "CON",
+    "slug": "what-is-a-deadlock-how-do-you-detect-prevent-and-handle-it",
+    "originalText": "What is a deadlock? How do you detect, prevent and handle it?",
+    "question": "What is a deadlock in Java? Explain the four Coffman conditions and how to detect and prevent it.",
+    "correctionNote": null,
+    "aliases": ["deadlock java", "coffman conditions deadlock", "threadmxbean jstack deadlock"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U3"],
+    "shortAnswer": {
+      "oneLiner": "A deadlock happens when two or more threads block forever waiting for locks held by each other; prevent it by breaking circular wait (consistent lock ordering) or using `tryLock(timeout)`.",
+      "answer": "A deadlock occurs when two or more threads are permanently blocked because each holds a resource another needs. Deadlock requires all **four Coffman conditions** simultaneously: (1) **Mutual exclusion** (only one thread holds a lock at a time), (2) **Hold and wait** (a thread holds Lock A while waiting for Lock B), (3) **No preemption** (locks aren't forcibly taken away), and (4) **Circular wait** (Thread 1 holds A waiting for B; Thread 2 holds B waiting for A). To **detect** deadlocks in Java, inspect thread dumps with `jstack <pid>` / `jcmd <pid> Thread.print` or call `ManagementFactory.getThreadMXBean().findDeadlockedThreads()`. To **prevent** deadlocks, break circular wait by enforcing a **global lock acquisition order** (e.g. sort account IDs before locking), use `ReentrantLock.tryLock(timeout)` with backoff to break hold-and-wait, or minimize nested lock scope.",
+      "keyPoints": [
+        "Four Coffman conditions: Mutual exclusion, Hold-and-wait, No preemption, Circular wait",
+        "Classic cause: Thread 1 locks A->B while Thread 2 locks B->A",
+        "Detect via jstack, jcmd Thread.print, or ThreadMXBean.findDeadlockedThreads()",
+        "Prevent via consistent global lock ordering or ReentrantLock.tryLock(timeout)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Deadlocks Freeze Production Services Silently",
+          "markdown": "Unlike exceptions that fail fast and log stack traces, deadlocked threads stay `BLOCKED` or `WAITING` forever at 0% CPU—gradually exhausting request threads until the whole service stops responding."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How Circular Wait Forms & How Ordered Locking Breaks It",
+          "markdown": "Trace the classic two-lock transfer deadlock:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Threads acquire opposite first locks", "detail": "Thread 1 acquires Lock A; Thread 2 concurrently acquires Lock B." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Circular wait freezes both", "detail": "Thread 1 requests Lock B (held by T2) while Thread 2 requests Lock A (held by T1)." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Detect with jstack / ThreadMXBean", "detail": "JVM reports 'Found one Java-level deadlock' or returns deadlocked thread IDs." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Fix with canonical lock ordering", "detail": "Always lock lower ID (or System.identityHashCode with tie-breaker) first—eliminating cycles." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Trace the cycle between Thread 1, Thread 2, Lock A, and Lock B.",
+          "diagramIds": ["deadlock-sequence"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Deadlock-free account transfer using deterministic lock ordering by `id`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Database Deadlocks & Spring Retry",
+          "markdown": "Deadlocks also happen at the SQL row-lock level when transactions update rows in opposite orders. Databases detect wait-for cycles and roll back one victim transaction; Spring Retry (`@Retryable`) can safely retry idempotent transactions."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Calling `System.identityHashCode()` for lock ordering without a third tie-breaker lock can still deadlock on rare hash collisions!"
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "JDK deadlock diagnostics:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "**Coffman = M-H-N-C:** Mutual exclusion, Hold & wait, No preemption, Circular wait. Break the circle by sorting locks.",
+          "markdown": "**M-H-N-C:** Mutual exclusion, Hold & wait, No preemption, Circular wait. Sort locks to break the circle."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 ThreadMXBean Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "deadlock-free-ordering-demo",
+        "title": "Deadlock-Free Lock Ordering by Account ID (Java 21)",
+        "language": "java",
+        "filename": "OrderedLockDemo.java",
+        "runnableStandalone": true,
+        "code": "public class OrderedLockDemo {\n    static class Account {\n        final long id;\n        int balance;\n        Account(long id, int balance) { this.id = id; this.balance = balance; }\n    }\n\n    static void transfer(Account from, Account to, int amount) {\n        Account first = from.id < to.id ? from : to;\n        Account second = from.id < to.id ? to : from;\n        synchronized (first) {\n            synchronized (second) {\n                from.balance -= amount;\n                to.balance += amount;\n            }\n        }\n    }\n\n    public static void main(String[] args) {\n        var a1 = new Account(1, 100);\n        var a2 = new Account(2, 100);\n        transfer(a1, a2, 25);\n        System.out.println(\"a1=\" + a1.balance + \", a2=\" + a2.balance);\n    }\n}",
+        "expectedOutput": "a1=75, a2=125"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Calling an alien/callback method while holding a lock",
+        "explanation": "Invoking an external listener or overridable method inside a `synchronized` block risks acquiring unknown downstream locks in an unpredictable order, causing deadlocks."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 5+", "note": "ThreadMXBean.findDeadlockedThreads() detects both monitor and ReentrantLock (ownable synchronizer) deadlocks." },
+      { "ecosystem": "Java 21+", "note": "jcmd <pid> Thread.dump_to_file -format=json inspects both platform and virtual thread graphs." }
+    ],
+    "followUps": [
+      { "question": "What is the difference between `findMonitorDeadlockedThreads()` and `findDeadlockedThreads()`?", "answer": "`findMonitorDeadlockedThreads()` only detects `synchronized` monitor deadlocks, whereas `findDeadlockedThreads()` also detects `ReentrantLock` / `AbstractOwnableSynchronizer` deadlocks." },
+      { "question": "Can you recover a `synchronized` deadlock at runtime without restarting?", "answer": "No—you cannot forcibly preempt a `synchronized` monitor in Java; that's why `ReentrantLock.tryLock(timeout)` or `lockInterruptibly()` is needed if runtime recovery is required." },
+      { "question": "What if two objects have the exact same `System.identityHashCode` when ordering locks?", "answer": "Use a global tie-breaker `Object TIE_LOCK = new Object()` when `hashA == hashB`, or assign unique monotonic IDs (e.g., `AtomicLong`)." }
+    ],
+    "references": [
+      { "title": "Java 21 ThreadMXBean Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.management/java/lang/management/ThreadMXBean.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "deadlock-sequence",
+        "kind": "sequence",
+        "title": "Circular Wait Deadlock (A->B vs B->A)",
+        "participants": [
+          { "id": "t1", "label": "Thread 1", "shape": "actor", "tone": "compute" },
+          { "id": "la", "label": "Lock A", "shape": "rect", "tone": "memory" },
+          { "id": "lb", "label": "Lock B", "shape": "rect", "tone": "warning" },
+          { "id": "t2", "label": "Thread 2", "shape": "actor", "tone": "danger" }
+        ],
+        "messages": [
+          { "id": "m1", "from": "t1", "to": "la", "label": "1. acquires Lock A" },
+          { "id": "m2", "from": "t2", "to": "lb", "label": "2. acquires Lock B" },
+          { "id": "m3", "from": "t1", "to": "lb", "label": "3. waits forever for B" },
+          { "id": "m4", "from": "t2", "to": "la", "label": "4. waits forever for A" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Thread 1 takes Lock A", "narration": "Thread 1 enters synchronized(lockA) successfully.", "highlight": ["t1", "la", "m1"] },
+          { "id": "s2", "title": "Thread 2 takes Lock B", "narration": "Concurrently, Thread 2 enters synchronized(lockB).", "highlight": ["t2", "lb", "m2"] },
+          { "id": "s3", "title": "Circular wait deadlock", "narration": "Thread 1 blocks waiting for B while Thread 2 blocks waiting for A—permanent deadlock!", "highlight": ["m3", "m4"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CON-008",
+    "topicId": "CON",
+    "slug": "what-does-volatile-guarantee-and-why-isn-t-it-enough-for-count",
+    "originalText": "What does `volatile` guarantee, and why isn't it enough for `count++`?",
+    "question": "What does `volatile` guarantee in the Java Memory Model, and why isn't it enough for `count++`?",
+    "correctionNote": null,
+    "aliases": ["volatile keyword java", "why volatile not enough for count++", "double checked locking volatile"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U31"],
+    "shortAnswer": {
+      "oneLiner": "`volatile` guarantees cross-thread visibility and prevents instruction reordering (happens-before), but does NOT make compound read-modify-write operations like `count++` atomic.",
+      "answer": "In the Java Memory Model (JMM), `volatile` provides two guarantees: **visibility** (writes flush immediately to main memory and reads bypass stale CPU core caches) and **ordering** (memory barriers prevent the compiler and CPU from reordering reads/writes around the volatile access, establishing a *happens-before* edge from a volatile write to a subsequent volatile read). However, `volatile` does **not** provide **atomicity** for compound operations. `count++` is three separate steps—read `count`, add `1`, write `count` back—so two threads reading `0` concurrently can both write `1` (a lost update). Use `AtomicInteger` (or `LongAdder` under high contention) or `synchronized` for `count++`. `volatile` is ideal for status flags (`volatile boolean running`) and **double-checked locking** singletons.",
+      "keyPoints": [
+        "Guarantees visibility across CPU caches (no stale thread-local cache)",
+        "Guarantees ordering via JMM happens-before & memory barriers",
+        "Does NOT guarantee atomicity for compound actions like count++",
+        "count++ = read -> increment -> write (3 steps -> lost updates)",
+        "Required on double-checked locking Singleton to prevent half-initialized object visibility"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why CPU Caches and Reordering Break Non-Volatile Shared Flags",
+          "markdown": "Without `volatile`, JIT hoisting and CPU store buffers allow a worker thread looping `while (!stopped)` to cache `stopped = false` in a register forever even after another thread sets `stopped = true`."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Why count++ Still Races Under volatile",
+          "markdown": "Trace the three-step read-modify-write race on `volatile int count = 0`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Both threads read 0", "detail": "Thread A and Thread B both read volatile count = 0 cleanly from memory." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Both increment locally", "detail": "Thread A computes 0 + 1 = 1; Thread B also computes 0 + 1 = 1." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Both write 1 (Lost Update)", "detail": "Both flush 1 to main memory; total should be 2, but final count is 1!" }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Inspect how `volatile` enforces memory visibility across threads yet still loses updates on `count++`.",
+          "diagramIds": ["volatile-jmm-memory"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Using `volatile` safely for a stop flag and `AtomicInteger` for atomic increments:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Double-Checked Locking Needs volatile",
+          "markdown": "In `if (instance == null) synchronized(...) { if (instance == null) instance = new Singleton(); }`, `new Singleton()` has three steps: allocate memory, run constructor, assign reference. Without `volatile`, the CPU/JIT can reorder assignment before constructor completion, letting another thread observe a half-constructed object!"
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Marking an array `volatile int[] arr` only makes the **array reference** volatile, NOT reads/writes of individual elements `arr[i]`! Use `AtomicIntegerArray` or `VarHandle` for volatile element semantics."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Memory ordering primitives in Java:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**`volatile` = Fresh glass window (everyone sees the latest write in order), NOT a turnstile (two threads can still read-modify-write at the same time).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS §17.4 (Java Memory Model):"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "volatile-vs-atomic-demo",
+        "title": "volatile Flag + AtomicInteger Counter (Java 21)",
+        "language": "java",
+        "filename": "VolatileAtomicDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class VolatileAtomicDemo {\n    private static volatile boolean running = true;\n    private static final AtomicInteger count = new AtomicInteger(0);\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread worker = new Thread(() -> {\n            while (running) {\n                count.incrementAndGet();\n            }\n        });\n        worker.start();\n        Thread.sleep(10);\n        running = false; // visible immediately via volatile happens-before\n        worker.join();\n        System.out.println(\"Stopped cleanly, increments=\" + (count.get() > 0));\n    }\n}",
+        "expectedOutput": "Stopped cleanly, increments=true"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Using volatile for a check-then-act or increment",
+        "explanation": "Even `if (!flag) { flag = true; }` or `count++` is non-atomic under `volatile`. Use `AtomicBoolean.compareAndSet(false, true)` or `AtomicInteger.incrementAndGet()`."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 5 (JSR-133)", "note": "Strengthened volatile semantics with happens-before ordering, fixing double-checked locking." },
+      { "ecosystem": "Java 9+", "note": "VarHandle adds finer-grained acquire/release and opaque memory modes alongside volatile." }
+    ],
+    "followUps": [
+      { "question": "Does a `volatile` write also flush non-volatile variables written before it?", "answer": "Yes! Under JMM piggybacking (happens-before transitivity), everything written by Thread A *before* writing `volatile v = true` is visible to Thread B *after* Thread B reads `v == true`." },
+      { "question": "When is `LongAdder` better than `AtomicLong`?", "answer": "Under heavy multi-thread contention, `AtomicLong` suffers CAS retry loops on one cache line, whereas `LongAdder` stripes increments across per-CPU cells and sums them on `sum()`." },
+      { "question": "Why does `volatile` prevent JIT loop hoisting?", "answer": "Because every read/write of a volatile variable must respect memory visibility semantics, the JIT cannot hoist `while (!running)` into `if (!running) while (true)`." }
+    ],
+    "references": [
+      { "title": "JLS §17.4.5: Happens-before Order", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.4.5" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "volatile-jmm-memory",
+        "kind": "memory",
+        "title": "Why volatile Fails Atomicity for count++",
+        "direction": "LR",
+        "groups": [
+          { "id": "cores", "label": "CPU Threads (Local Registers)", "tone": "compute" },
+          { "id": "main", "label": "Main Memory (volatile count)", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "ta", "label": "Thread A: read 0 -> +1", "sublabel": "computes 1 locally", "shape": "rounded", "tone": "compute", "group": "cores" },
+          { "id": "tb", "label": "Thread B: read 0 -> +1", "sublabel": "also computes 1 locally", "shape": "rounded", "tone": "warning", "group": "cores" },
+          { "id": "mem", "label": "volatile count = 1", "sublabel": "expected 2 (lost update!)", "shape": "cylinder", "tone": "danger", "group": "main" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "ta", "to": "mem", "label": "read 0, write 1" },
+          { "id": "e2", "from": "tb", "to": "mem", "label": "read 0, write 1" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Concurrent volatile reads", "narration": "Both Thread A and Thread B read fresh volatile count = 0 from main memory.", "highlight": ["ta", "tb", "mem"] },
+          { "id": "s2", "title": "Separate local increments", "narration": "Each thread computes 0 + 1 = 1 independently without mutual exclusion or CAS.", "highlight": ["ta", "tb"] },
+          { "id": "s3", "title": "Overwritten write (lost update)", "narration": "Both write 1 back—visibility worked, but lack of atomicity lost one increment.", "highlight": ["mem", "e1", "e2"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CON-011",
+    "topicId": "CON",
+    "slug": "callable-vs-runnable-future-vs-futuretask-vs-completablefuture",
+    "originalText": "Callable vs Runnable; Future vs FutureTask vs CompletableFuture.",
+    "question": "Compare `Callable` vs `Runnable` and `Future` vs `FutureTask` vs `CompletableFuture`.",
+    "correctionNote": null,
+    "aliases": ["callable vs runnable", "future vs completablefuture", "futuretask java"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U40"],
+    "shortAnswer": {
+      "oneLiner": "Runnable returns void without checked throws; Callable<V> returns V and throws Exception. Future.get() blocks, FutureTask bridges both, and CompletableFuture adds async pipelines.",
+      "answer": "`Runnable` (`void run()`) represents fire-and-forget work with no return value and cannot throw checked exceptions, whereas `Callable<V>` (`V call() throws Exception`) returns a typed result and propagates checked exceptions through `Future`. `Future<V>` is a handle to an async result whose `.get()` method **blocks** until completion and lacks composition callbacks. `FutureTask<V>` implements **both `Runnable` and `Future<V>`** (used internally by `ExecutorService.submit()`). Introduced in Java 8, `CompletableFuture<V>` implements `Future<V>` + `CompletionStage<V>`, allowing non-blocking chaining (`thenApply`, `thenCompose`), combining parallel calls (`allOf`, `thenCombine`), and declarative error recovery (`exceptionally`, `handle`).",
+      "keyPoints": [
+        "Runnable: void run(), no checked exceptions; Callable<V>: V call() throws Exception",
+        "Future.get() blocks the calling thread and cannot chain callbacks",
+        "FutureTask implements both Runnable and Future (bridges task to Thread/Executor)",
+        "CompletableFuture supports non-blocking composition, allOf/anyOf, and error recovery"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why CompletableFuture Replaced Raw Future.get() Chains",
+          "markdown": "With plain `Future`, orchestrating 3 microservice calls (fetch user -> fetch orders & recs in parallel -> combine) forced blocking `.get()` calls on a thread. `CompletableFuture` turns those steps into a non-blocking DAG."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Comparing Task Interfaces & Result Handles",
+          "markdown": "Trace how tasks flow through `ExecutorService` and `CompletableFuture`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Task: Runnable vs Callable", "detail": "Runnable returns void; Callable<V> returns V and declares throws Exception." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Future / FutureTask", "detail": "ExecutorService wraps Callable in a FutureTask and returns it as Future<V>; get() blocks." },
+            { "stepNumber": 3, "stepId": "s3", "title": "CompletableFuture pipeline", "detail": "Chains thenApply/thenCompose/thenCombine asynchronously with handle/exceptionally recovery." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare blocking `Future.get()` vs non-blocking `CompletableFuture` composition.",
+          "diagramIds": ["future-vs-completable-cmp"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Composing two parallel async calls with `CompletableFuture.thenCombine()` and `exceptionally()`:"
+        },
+        {
+          "key": "comparison",
+          "title": "Future vs FutureTask vs CompletableFuture",
+          "markdown": "Side-by-side comparison:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Always Pass a Custom Executor for Blocking I/O in CompletableFuture",
+          "markdown": "`CompletableFuture.supplyAsync(fn)` defaults to `ForkJoinPool.commonPool()` (sized to `cores - 1`), which is meant for CPU-bound work. For blocking HTTP/DB calls, pass a dedicated executor—or `Executors.newVirtualThreadPerTaskExecutor()` in Java 21!"
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Calling `thenApply()` vs `thenApplyAsync()`: `thenApply()` may run on the completing thread (or caller thread if already complete), whereas `*Async()` guarantees dispatch to the executor."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Timeouts & virtual threads:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Future = Claim ticket (wait in line at `.get()`); CompletableFuture = Pager + assembly line (transform, combine, recover automatically).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 CompletableFuture Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "completable-combine-demo",
+        "title": "CompletableFuture Parallel Fan-Out & Recovery (Java 21)",
+        "language": "java",
+        "filename": "AsyncPipelineDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.concurrent.CompletableFuture;\nimport java.util.concurrent.Executors;\n\npublic class AsyncPipelineDemo {\n    public static void main(String[] args) {\n        try (var ioPool = Executors.newVirtualThreadPerTaskExecutor()) {\n            var userF = CompletableFuture.supplyAsync(() -> \"Ada\", ioPool);\n            var scoreF = CompletableFuture.supplyAsync(() -> 98, ioPool)\n                .exceptionally(ex -> 0);\n            String summary = userF.thenCombine(scoreF, (u, s) -> u + \":\" + s).join();\n            System.out.println(summary);\n        }\n    }\n}",
+        "expectedOutput": "Ada:98"
+      }
+    ],
+    "compareTable": {
+      "title": "Future vs FutureTask vs CompletableFuture",
+      "columns": ["Dimension", "Future<V>", "FutureTask<V>", "CompletableFuture<V>"],
+      "rows": [
+        ["Kind", "Interface", "Concrete class (RunnableFuture)", "Concrete class (Future + CompletionStage)"],
+        ["Non-Blocking Callbacks", "No", "No (except protected done())", "Yes (thenApply, thenCompose, thenAccept)"],
+        ["Combine Multiple Tasks", "Manual blocking .get() calls", "Manual blocking .get() calls", "Built-in allOf, anyOf, thenCombine"],
+        ["Manual Completion", "No", "Protected set() / setException()", "Public complete(), completeExceptionally()"],
+        ["Exception Handling", "Caught only at .get() (ExecutionException)", "Caught at .get()", "exceptionally(), handle(), whenComplete()"],
+        ["Timeouts (Java 9+)", "get(timeout, unit) blocks", "get(timeout, unit) blocks", "orTimeout() & completeOnTimeout() non-blocking"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Confusing thenApply() with thenCompose()",
+        "explanation": "`thenApply` is like Stream.map (sync transform T -> U); `thenCompose` is like Stream.flatMap (chaining T -> CompletableFuture<U> without nesting CompletableFuture<CompletableFuture<U>>)."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 9+", "note": "CompletableFuture gained non-blocking orTimeout() and completeOnTimeout()." },
+      { "ecosystem": "Java 21+", "note": "Pair CompletableFuture with virtual thread executors, or use StructuredTaskScope (preview) for structured fan-out." }
+    ],
+    "followUps": [
+      { "question": "What is the difference between `Future.get()` and `CompletableFuture.join()`?", "answer": "Both block until complete, but `get()` throws checked `InterruptedException | ExecutionException`, while `join()` wraps failures in unchecked `CompletionException` (easier in streams/lambdas)." },
+      { "question": "What is the difference between `exceptionally()` and `handle()`?", "answer": "`exceptionally(fn)` only runs on failure to provide a fallback value; `handle((res, ex) -> ...)` always runs on both success and failure." },
+      { "question": "Why shouldn't you run blocking HTTP/DB calls on `CompletableFuture.supplyAsync(fn)` without an executor?", "answer": "It uses `ForkJoinPool.commonPool()`, starving CPU-bound tasks and parallel streams across the entire JVM." }
+    ],
+    "references": [
+      { "title": "Java 21 CompletableFuture Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "future-vs-completable-cmp",
+        "kind": "compare",
+        "title": "Blocking Future vs Composable CompletableFuture",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_fut", "label": "Future<V> (Blocking)", "tone": "warning" },
+          { "id": "g_cf", "label": "CompletableFuture<V> (Pipeline)", "tone": "success" }
+        ],
+        "nodes": [
+          { "id": "f1", "label": "exec.submit(Callable)", "sublabel": "returns Future<V>", "shape": "rounded", "tone": "compute", "group": "g_fut" },
+          { "id": "f2", "label": "future.get() Blocks", "sublabel": "stalls caller; no chaining", "shape": "rounded", "tone": "danger", "group": "g_fut" },
+          { "id": "c1", "label": "supplyAsync(task, pool)", "sublabel": "CompletionStage DAG", "shape": "rounded", "tone": "compute", "group": "g_cf" },
+          { "id": "c2", "label": "thenCompose / thenCombine", "sublabel": "+ exceptionally() recovery", "shape": "rounded", "tone": "success", "group": "g_cf" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "f1", "to": "f2" },
+          { "id": "e2", "from": "c1", "to": "c2" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Submit async work", "narration": "ExecutorService.submit(Callable) returns a Future; CompletableFuture.supplyAsync starts a CompletionStage.", "highlight": ["f1", "c1"] },
+          { "id": "s2", "title": "Consume & compose", "narration": "Future requires blocking .get() before continuing; CompletableFuture chains non-blocking transformations and error recovery.", "highlight": ["f2", "c2", "e1", "e2"] },
+          { "id": "s3", "title": "Best practice", "narration": "Pass a dedicated or virtual-thread executor to CompletableFuture for I/O tasks.", "highlight": ["c1", "c2", "f2"] }
+        ]
+      }
+    ]
   }
 ]

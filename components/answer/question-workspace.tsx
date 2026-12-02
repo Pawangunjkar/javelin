@@ -331,19 +331,57 @@ export function QuestionWorkspace({
 
       {/* Answer Body */}
       {!answer ? (
-        <div className="mt-8 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
-            <Sparkles className="h-4 w-4" />
-            Queued for Content Factory generation
+        <div className="mt-8 space-y-5 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
+              <Sparkles className="h-4 w-4" />
+              Offline Study Guide · Full Deep Dive Queued
+            </div>
+            <Link
+              href={`/ask?q=${encodeURIComponent(question.question)}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
+            >
+              Ask Offline Atlas
+            </Link>
           </div>
+
           {question.mustCover && (
-            <p className="mt-3 text-sm leading-relaxed text-[var(--fg-muted)]">
-              <strong className="text-[var(--fg)]">Required key facts:</strong>{' '}
-              {question.mustCover}
-            </p>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
+                Key Facts &amp; Talking Points to Cover
+              </div>
+              <ul className="space-y-1.5 text-sm leading-relaxed text-[var(--fg)]">
+                {question.mustCover
+                  .replace(/\b(Must|Fix):\s*/gi, '')
+                  .split(/[.;]+/)
+                  .map((s) => s.trim())
+                  .filter((s) => s.length > 3)
+                  .map((point) => (
+                    <li key={point} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
           )}
-          <p className="mt-3 text-xs text-[var(--fg-muted)]">
-            Run <code className="font-[family-name:var(--font-mono)]">pnpm factory:run --id {question.id}</code> with API keys configured to generate and publish this question&apos;s answer and diagrams.
+
+          {question.diagramHints.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--fg-muted)]">
+              <span>Suggested visual models:</span>
+              {question.diagramHints.map((hint) => (
+                <span
+                  key={hint}
+                  className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-[family-name:var(--font-mono)]"
+                >
+                  {hint}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <p className="text-xs text-[var(--fg-muted)]">
+            Topic: <Link href={`/topics/${topic.slug}`} className="text-[var(--cyan)] hover:underline">{topic.name}</Link>. You can also run <code className="font-[family-name:var(--font-mono)]">pnpm factory:run --id {question.id}</code> later if you enable Content Factory LLM keys.
           </p>
         </div>
       ) : depth === 'short' ? (

@@ -350,5 +350,776 @@
         ]
       }
     ]
+  },
+  {
+    "id": "COL-003",
+    "topicId": "COL",
+    "slug": "arraylist-vs-linkedlist-vs-vector-internals-time-complexity-and-when-to-use-each",
+    "originalText": "ArrayList vs LinkedList vs Vector: internals, time complexity and when to use each.",
+    "question": "ArrayList vs LinkedList vs Vector: internals, time complexity, and when should you use each?",
+    "correctionNote": null,
+    "aliases": ["arraylist vs linkedlist", "arraylist vs vector", "randomaccess marker interface"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U25"],
+    "shortAnswer": {
+      "oneLiner": "ArrayList uses a contiguous 1.5x-growing array (O(1) random access, great CPU cache locality); LinkedList uses doubly-linked nodes; Vector is a legacy synchronized array list.",
+      "answer": "`ArrayList` is backed by a contiguous `Object[]` array that grows by 1.5x (`oldCapacity + (oldCapacity >> 1)`) when full, giving O(1) indexed access (`get(i)`), amortized O(1) tail appends, and O(n) middle insert/remove due to `System.arraycopy`. `LinkedList` implements both `List` and `Deque` via doubly-linked `Node<E>` objects (item + prev + next pointers), giving O(n) indexed access and O(1) head/tail operations—yet even for middle insertions, `ArrayList` usually beats `LinkedList` in practice because contiguous memory fits CPU cache lines while `LinkedList` incurs pointer chasing and per-node allocation. `Vector` is Java 1.0's legacy synchronized dynamic array (growing 2x by default); prefer `ArrayList` or `CopyOnWriteArrayList` instead.",
+      "keyPoints": [
+        "ArrayList: contiguous Object[] growing 1.5x; implements RandomAccess; O(1) get(i)",
+        "LinkedList: doubly-linked nodes (List + Deque); O(n) random access; high memory overhead",
+        "CPU cache locality makes ArrayList faster than LinkedList in most workloads",
+        "Vector: legacy synchronized class (2x growth); replaced by ArrayList / concurrent collections"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why ArrayList Almost Always Beats LinkedList",
+          "markdown": "On paper, inserting in the middle of a `LinkedList` is O(1) once you hold the node, vs O(n) shifting in `ArrayList`. In real hardware, reaching index `i` requires `O(n)` pointer hops across scattered heap addresses (cache misses), while `System.arraycopy` copies contiguous L1-cached bytes at vectorized memory speed."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Internal Memory Layout & Growth",
+          "markdown": "Compare how elements live in heap memory:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "ArrayList contiguous array", "detail": "Stores references side-by-side in Object[] elementData; capacity grows 1.5x on overflow." },
+            { "stepNumber": 2, "stepId": "s2", "title": "LinkedList node chain", "detail": "Each element wraps inside a separate Node(prev, item, next) object scattered in the heap." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Vector synchronized array", "detail": "Synchronizes every method on `this` and doubles capacity (2x), creating unnecessary lock contention." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Contrast contiguous array storage (`ArrayList`) with scattered doubly-linked heap nodes (`LinkedList`).",
+          "diagramIds": ["arraylist-vs-linkedlist-mem"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Using `ArrayList` (pre-sized) and `ArrayDeque` (the recommended Deque instead of `LinkedList`):"
+        },
+        {
+          "key": "comparison",
+          "title": "ArrayList vs LinkedList vs Vector",
+          "markdown": "Time complexity and memory comparison:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Use ArrayDeque Instead of LinkedList for Queues/Stacks",
+          "markdown": "Even when you actually need a FIFO queue or LIFO stack, `ArrayDeque` uses a circular array with zero per-element node allocations and is faster than `LinkedList` (and replaces legacy `Stack`)."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Never iterate a `LinkedList` with a classic indexed `for (int i = 0; i < list.size(); i++) list.get(i)` loop—that turns linear traversal into `O(n^2)`!"
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Java 21 Sequenced Collections:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**ArrayList = Contiguous apartment row (instant door #i); LinkedList = Scavenger hunt clues (pointer chasing).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 Collections Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "list-choice-demo",
+        "title": "ArrayList Pre-Sizing & ArrayDeque (Java 21)",
+        "language": "java",
+        "filename": "ListChoiceDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic class ListChoiceDemo {\n    public static void main(String[] args) {\n        var items = new ArrayList<String>(4);\n        items.addAll(List.of(\"A\", \"B\", \"C\"));\n        System.out.println(\"O(1) get(1): \" + items.get(1));\n\n        var deque = new ArrayDeque<String>();\n        deque.addFirst(\"head\");\n        deque.addLast(\"tail\");\n        System.out.println(\"Deque pollFirst: \" + deque.pollFirst());\n    }\n}",
+        "expectedOutput": "O(1) get(1): B\nDeque pollFirst: head"
+      }
+    ],
+    "compareTable": {
+      "title": "ArrayList vs LinkedList vs Vector",
+      "columns": ["Dimension", "ArrayList", "LinkedList", "Vector"],
+      "rows": [
+        ["Backing Structure", "Resizable Object[] array", "Doubly-linked Node<E> chain", "Synchronized Object[] array"],
+        ["get(index)", "O(1)", "O(n)", "O(1) (synchronized)"],
+        ["add(end)", "O(1) amortized", "O(1)", "O(1) amortized"],
+        ["add/remove(middle)", "O(n) array shift", "O(n) seek + O(1) relink", "O(n) array shift"],
+        ["Growth Factor", "1.5x (old + old >> 1)", "Per-node heap allocation", "2x (or capacityIncrement)"],
+        ["Thread Safety & Status", "Not thread-safe (default choice)", "Not thread-safe (prefer ArrayDeque)", "Legacy synchronized (avoid)"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Indexed for-loop over a LinkedList",
+        "explanation": "Calling `linkedList.get(i)` inside a loop walks from head or tail on every step, causing O(n^2) runtime. Always use an Iterator or enhanced for-each loop."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 21 (JEP 431)", "note": "List and Deque now implement SequencedCollection, adding getFirst(), getLast(), and reversed()." }
+    ],
+    "followUps": [
+      { "question": "What is the `RandomAccess` marker interface used for?", "answer": "Algorithms like `Collections.binarySearch` check `list instanceof RandomAccess` to choose O(1) indexed access (ArrayList) over sequential iterator traversal (LinkedList)." },
+      { "question": "What is the initial capacity of `new ArrayList<>()`?", "answer": "Lazily initialized: `new ArrayList<>()` starts with a shared empty array and allocates capacity 10 on the first `add()`." },
+      { "question": "How do you get a thread-safe List today instead of `Vector`?", "answer": "Use `CopyOnWriteArrayList` for read-heavy concurrency, or `Collections.synchronizedList(new ArrayList<>())` / explicit locking when writes are frequent." }
+    ],
+    "references": [
+      { "title": "Java 21 ArrayList Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "arraylist-vs-linkedlist-mem",
+        "kind": "compare",
+        "title": "ArrayList vs LinkedList Memory Layout",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_arr", "label": "ArrayList (Contiguous)", "tone": "success" },
+          { "id": "g_lnk", "label": "LinkedList (Node Chain)", "tone": "warning" }
+        ],
+        "nodes": [
+          { "id": "a_buf", "label": "Object[] elementData", "sublabel": "[ref0][ref1][ref2] contiguous", "shape": "stack", "tone": "success", "group": "g_arr" },
+          { "id": "a_acc", "label": "O(1) Cache-Friendly", "sublabel": "base + i * ptrSize", "shape": "rounded", "tone": "success", "group": "g_arr" },
+          { "id": "l_n1", "label": "Node 0 (prev|item|next)", "sublabel": "24-32B wrapper", "shape": "rounded", "tone": "warning", "group": "g_lnk" },
+          { "id": "l_n2", "label": "Node 1 (prev|item|next)", "sublabel": "pointer chasing -> O(n)", "shape": "rounded", "tone": "warning", "group": "g_lnk" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "a_buf", "to": "a_acc", "label": "direct offset" },
+          { "id": "e2", "from": "l_n1", "to": "l_n2", "label": "next / prev ptrs" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Memory allocation", "narration": "ArrayList packs references into one contiguous array; LinkedList allocates a separate Node object per item.", "highlight": ["a_buf", "l_n1"] },
+          { "id": "s2", "title": "Traversal & cache locality", "narration": "ArrayList jumps straight to index i in O(1); LinkedList hops across heap pointers in O(n).", "highlight": ["a_acc", "l_n2", "e1", "e2"] },
+          { "id": "s3", "title": "Growth vs overhead", "narration": "ArrayList resizes 1.5x occasionally; LinkedList pays per-node prev/next pointer memory on every element.", "highlight": ["a_buf", "a_acc", "l_n1", "l_n2"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "COL-005",
+    "topicId": "COL",
+    "slug": "hashmap-vs-linkedhashmap-vs-treemap-vs-hashtable",
+    "originalText": "HashMap vs LinkedHashMap vs TreeMap vs Hashtable.",
+    "question": "Compare `HashMap`, `LinkedHashMap`, `TreeMap`, and `Hashtable`—including how to build an LRU cache.",
+    "correctionNote": null,
+    "aliases": ["hashmap vs linkedhashmap vs treemap", "lru cache linkedhashmap", "hashmap vs hashtable"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U25"],
+    "shortAnswer": {
+      "oneLiner": "HashMap is unordered O(1), LinkedHashMap keeps insertion or access order (great for LRU caches), TreeMap sorts keys in O(log n) via a Red-Black tree, and Hashtable is legacy synchronized.",
+      "answer": "All four implement `Map`, but differ in ordering, null handling, complexity, and thread safety. `HashMap` gives O(1) average lookup with **no ordering guarantee** and allows one `null` key plus multiple `null` values. `LinkedHashMap` extends `HashMap` with a doubly-linked list across all entries so iteration follows **insertion order** (or **access order** when constructed with `accessOrder = true`, making it trivial to build an LRU cache by overriding `removeEldestEntry`). `TreeMap` implements `NavigableMap` using a **Red-Black tree**, keeping keys sorted by `Comparable` or `Comparator` with O(log n) operations and **rejecting `null` keys**. `Hashtable` is a legacy Java 1.0 synchronized class that rejects all `null` keys/values and should be replaced by `ConcurrentHashMap`.",
+      "keyPoints": [
+        "HashMap: O(1) avg, unordered, 1 null key, not thread-safe",
+        "LinkedHashMap: O(1) avg, doubly-linked list preserves insertion or LRU access order",
+        "TreeMap: O(log n) Red-Black tree, sorted keys (Comparable/Comparator), no null keys",
+        "Hashtable: legacy method-level synchronized, no nulls, replaced by ConcurrentHashMap"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Choosing the Right Map Matters",
+          "markdown": "Picking `TreeMap` when you don't need sorted range queries pays an unnecessary `O(log n)` tree traversal cost; picking `HashMap` when deterministic JSON key order or LRU eviction is needed causes subtle bugs."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Data Structures Behind Each Map",
+          "markdown": "Contrast the internal structures:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "HashMap (Array + Buckets)", "detail": "Uses hash buckets (linked list / TreeNode); iteration order depends on hash codes & capacity." },
+            { "stepNumber": 2, "stepId": "s2", "title": "LinkedHashMap (Buckets + Doubly-Linked List)", "detail": "Maintains before/after pointers across entries for O(1) ordered iteration and LRU eviction." },
+            { "stepNumber": 3, "stepId": "s3", "title": "TreeMap (Red-Black Tree)", "detail": "Balanced BST sorted by compareTo/Comparator; supports floorKey, ceilingKey, subMap." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare `HashMap`, `LinkedHashMap`, and `TreeMap` structures side by side.",
+          "diagramIds": ["map-implementations-compare"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Implementing a bounded LRU cache in 8 lines with `LinkedHashMap(cap, 0.75f, true)`:"
+        },
+        {
+          "key": "comparison",
+          "title": "HashMap vs LinkedHashMap vs TreeMap vs Hashtable",
+          "markdown": "Full comparison matrix:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Java 21 SequencedMap & Concurrent Alternatives",
+          "markdown": "Java 21 added `SequencedMap` (implemented by `LinkedHashMap` and `TreeMap`) with `firstEntry()`, `lastEntry()`, `putFirst()`, and `reversed()`. For multi-threaded sorted maps, use `ConcurrentSkipListMap` instead of `TreeMap`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "In `TreeMap`, equality of keys is determined by `compareTo`/`Comparator.compare` returning `0`—if your `Comparator` isn't consistent with `equals()`, `Map` behavior can surprise callers."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Map additions in Java:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Hash = Fast chaos; Linked = Fast + Ordered/LRU; Tree = Sorted BST; Hashtable = Legacy lock.**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 Map Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "lru-linkedhashmap-demo",
+        "title": "Bounded LRU Cache with LinkedHashMap (Java 21)",
+        "language": "java",
+        "filename": "LruMapDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class LruMapDemo {\n    public static void main(String[] args) {\n        int maxEntries = 2;\n        var lru = new LinkedHashMap<String, Integer>(16, 0.75f, true) {\n            @Override\n            protected boolean removeEldestEntry(Map.Entry<String, Integer> eldest) {\n                return size() > maxEntries;\n            }\n        };\n        lru.put(\"A\", 1);\n        lru.put(\"B\", 2);\n        lru.get(\"A\");      // A becomes most recently used\n        lru.put(\"C\", 3);   // evicts B\n        System.out.println(lru.keySet());\n    }\n}",
+        "expectedOutput": "[A, C]"
+      }
+    ],
+    "compareTable": {
+      "title": "HashMap vs LinkedHashMap vs TreeMap vs Hashtable",
+      "columns": ["Dimension", "HashMap", "LinkedHashMap", "TreeMap", "Hashtable"],
+      "rows": [
+        ["Internal Structure", "Hash table (list / TreeNode)", "Hash table + doubly-linked list", "Red-Black Tree", "Synchronized hash table"],
+        ["Ordering", "None (hash order)", "Insertion order or access order", "Sorted (Comparable / Comparator)", "None"],
+        ["Get / Put Complexity", "O(1) average", "O(1) average", "O(log n)", "O(1) average (locked)"],
+        ["Null Keys / Values", "1 null key, many null values", "1 null key, many null values", "No null key (NPE)", "No null key or value (NPE)"],
+        ["Thread Safety", "No", "No", "No (use ConcurrentSkipListMap)", "Yes (coarse synchronized)"],
+        ["Primary Use Case", "General key-value lookup", "Deterministic order / LRU cache", "Sorted keys & range queries", "Legacy (avoid; use ConcurrentHashMap)"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Using TreeMap with non-Comparable keys and no Comparator",
+        "explanation": "Calling `new TreeMap<>().put(key, val)` throws `ClassCastException` at runtime unless the key implements `Comparable` or a `Comparator` was passed."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 21 (JEP 431)", "note": "LinkedHashMap and TreeMap implement SequencedMap (firstEntry, lastEntry, reversed)." }
+    ],
+    "followUps": [
+      { "question": "How does `LinkedHashMap` achieve O(1) LRU eviction?", "answer": "With `accessOrder = true`, `get()` and `put()` call `afterNodeAccess()` to unlink the entry and move it to the doubly-linked list tail; `removeEldestEntry(head)` checks the head in O(1)." },
+      { "question": "Why does `HashMap` allow a `null` key while `Hashtable` and `ConcurrentHashMap` forbid it?", "answer": "HashMap treats `null` as hash `0`. ConcurrentHashMap forbids nulls because `get(k) == null` would be ambiguous in concurrent code (missing key vs mapped null)." },
+      { "question": "Is `LinkedHashMap` thread-safe for concurrent LRU caches?", "answer": "No—even `get()` mutates the internal doubly-linked list when `accessOrder = true`, so concurrent reads without synchronization can corrupt the list." }
+    ],
+    "references": [
+      { "title": "Java 21 LinkedHashMap Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/LinkedHashMap.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "map-implementations-compare",
+        "kind": "compare",
+        "title": "HashMap vs LinkedHashMap vs TreeMap",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_hm", "label": "HashMap", "tone": "compute" },
+          { "id": "g_lhm", "label": "LinkedHashMap", "tone": "success" },
+          { "id": "g_tm", "label": "TreeMap", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "hm_ds", "label": "Hash Buckets", "sublabel": "O(1) avg · unordered", "shape": "rounded", "tone": "compute", "group": "g_hm" },
+          { "id": "hm_null", "label": "1 Null Key Allowed", "sublabel": "hash = 0", "shape": "rounded", "tone": "compute", "group": "g_hm" },
+          { "id": "lhm_ds", "label": "Buckets + Linked List", "sublabel": "O(1) · insertion/access order", "shape": "rounded", "tone": "success", "group": "g_lhm" },
+          { "id": "lhm_lru", "label": "LRU Cache Ready", "sublabel": "removeEldestEntry()", "shape": "rounded", "tone": "success", "group": "g_lhm" },
+          { "id": "tm_ds", "label": "Red-Black Tree", "sublabel": "O(log n) · sorted keys", "shape": "rounded", "tone": "memory", "group": "g_tm" },
+          { "id": "tm_null", "label": "No Null Keys", "sublabel": "NavigableMap range ops", "shape": "rounded", "tone": "warning", "group": "g_tm" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "hm_ds", "to": "hm_null" },
+          { "id": "e2", "from": "lhm_ds", "to": "lhm_lru" },
+          { "id": "e3", "from": "tm_ds", "to": "tm_null" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Backing data structures", "narration": "HashMap uses hash buckets, LinkedHashMap adds a doubly-linked list, and TreeMap uses a Red-Black tree.", "highlight": ["hm_ds", "lhm_ds", "tm_ds"] },
+          { "id": "s2", "title": "Ordering & special features", "narration": "HashMap allows one null key, LinkedHashMap powers LRU eviction, and TreeMap supports sorted range queries without null keys.", "highlight": ["hm_null", "lhm_lru", "tm_null", "e1", "e2", "e3"] },
+          { "id": "s3", "title": "Complexity & choice", "narration": "Default to HashMap (O(1)), LinkedHashMap for order/LRU, and TreeMap when sorted keys are required (O(log n)).", "highlight": ["hm_ds", "lhm_ds", "tm_ds"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "COL-010",
+    "topicId": "COL",
+    "slug": "fail-fast-vs-fail-safe-weakly-consistent-iterators",
+    "originalText": "Fail-fast vs fail-safe (weakly consistent) iterators.",
+    "question": "Explain fail-fast vs fail-safe (weakly consistent) iterators in Java, `modCount`, and `iterator.remove()`.",
+    "correctionNote": "The JDK calls concurrent iterators 'weakly consistent' rather than 'fail-safe'; they never throw ConcurrentModificationException.",
+    "aliases": ["fail fast vs fail safe iterator", "concurrentmodificationexception modcount", "weakly consistent iterator"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U52"],
+    "shortAnswer": {
+      "oneLiner": "Fail-fast iterators (ArrayList, HashMap) check modCount and throw ConcurrentModificationException on structural changes; weakly consistent / snapshot iterators never throw it.",
+      "answer": "**Fail-fast iterators** (used by `ArrayList`, `HashMap`, `HashSet`) detect structural modifications during iteration on a best-effort basis. The collection maintains a `modCount` counter, and the iterator snapshots `expectedModCount = modCount` when created. On every `next()` or `remove()`, if `modCount != expectedModCount`, it throws `ConcurrentModificationException`—even on a single thread if you call `list.remove(x)` inside a `for-each` loop. Calling `iterator.remove()` (or `list.removeIf(...)`) is safe because it updates `expectedModCount`. **Fail-safe (weakly consistent / snapshot) iterators** belong to `java.util.concurrent`: `CopyOnWriteArrayList` iterates over an immutable array snapshot, while `ConcurrentHashMap` provides a weakly consistent iterator that never throws `ConcurrentModificationException` and reflects concurrent updates made during traversal on a best-effort basis.",
+      "keyPoints": [
+        "Fail-fast tracks modCount vs expectedModCount -> throws ConcurrentModificationException",
+        "Happens on a SINGLE thread too if modifying collection directly during for-each",
+        "iterator.remove() and Collection.removeIf() are safe on fail-fast collections",
+        "CopyOnWriteArrayList uses an immutable snapshot iterator",
+        "ConcurrentHashMap provides a weakly consistent iterator (no CME)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Fail-Fast Exists (And Why It Happens on One Thread)",
+          "markdown": "Fail-fast doesn't synchronize—it simply catches bugs early where a loop mutates the collection out from under its own iterator (skipping or duplicating elements) or where two threads unsafely share a non-concurrent collection."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How modCount Detection Works vs Snapshot/Weakly Consistent",
+          "markdown": "Trace both iterator behaviors during concurrent/in-loop modification:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Fail-fast captures modCount", "detail": "Iterator saves expectedModCount = modCount when iterator() is called." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Direct mutation increments modCount", "detail": "Calling list.add()/remove() increments modCount without updating expectedModCount." },
+            { "stepNumber": 3, "stepId": "s3", "title": "CME on next()", "detail": "Iterator sees modCount != expectedModCount and throws ConcurrentModificationException." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Weakly consistent / snapshot", "detail": "CopyOnWriteArrayList reads an immutable snapshot; ConcurrentHashMap traverses live table safely." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Follow `modCount` validation in fail-fast iterators vs snapshot/weakly consistent iteration.",
+          "diagramIds": ["fail-fast-vs-safe-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Safe removal with `removeIf()` vs `CopyOnWriteArrayList` snapshot iteration:"
+        },
+        {
+          "key": "comparison",
+          "title": "Fail-Fast vs Snapshot / Weakly Consistent",
+          "markdown": "Detailed comparison:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Choosing removeIf() vs CopyOnWriteArrayList",
+          "markdown": "Inside a single thread, prefer `collection.removeIf(predicate)` (Java 8+) or `iterator.remove()`. Use `CopyOnWriteArrayList` only for small, heavily-read listener lists because every write copies the entire backing array!"
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Calling `set(i, val)` on an `ArrayList` does NOT change structural size, so it does NOT increment `modCount` or trigger `ConcurrentModificationException`—only structural add/remove/clear do."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Java 8+ safe removal:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Fail-fast checks the version stamp (`modCount`); fail-safe reads a photocopy (`CopyOnWrite`) or live concurrent bins (`ConcurrentHashMap`).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 java.util.concurrent Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "iterator-safe-demo",
+        "title": "Safe removeIf() & CopyOnWriteArrayList Snapshot (Java 21)",
+        "language": "java",
+        "filename": "IteratorSafetyDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.CopyOnWriteArrayList;\n\npublic class IteratorSafetyDemo {\n    public static void main(String[] args) {\n        var list = new ArrayList<>(List.of(\"a\", \"drop\", \"b\"));\n        list.removeIf(\"drop\"::equals); // safe modCount handling\n        System.out.println(\"After removeIf: \" + list);\n\n        var cow = new CopyOnWriteArrayList<>(List.of(1, 2, 3));\n        for (Integer n : cow) {\n            if (n == 2) cow.add(4); // snapshot iterator ignores new 4, no CME\n            System.out.print(n + \" \");\n        }\n        System.out.println(\"| final: \" + cow);\n    }\n}",
+        "expectedOutput": "After removeIf: [a, b]\n1 2 3 | final: [1, 2, 3, 4]"
+      }
+    ],
+    "compareTable": {
+      "title": "Fail-Fast vs Snapshot vs Weakly Consistent Iterators",
+      "columns": ["Dimension", "Fail-Fast", "Snapshot (CopyOnWrite)", "Weakly Consistent"],
+      "rows": [
+        ["Examples", "ArrayList, HashMap, HashSet", "CopyOnWriteArrayList, CopyOnWriteArraySet", "ConcurrentHashMap, ConcurrentLinkedQueue"],
+        ["Throws CME?", "Yes (best-effort on modCount mismatch)", "Never", "Never"],
+        ["Memory Overhead", "None (iterates live array/table)", "Copies full array on every write", "None (traverses live volatile nodes)"],
+        ["Sees Concurrent Writes?", "Undefined / throws CME", "No (sees snapshot at iterator creation)", "Best-effort (may see some later writes)"],
+        ["iterator.remove() Supported?", "Yes (updates expectedModCount)", "No (throws UnsupportedOperationException)", "Yes (ConcurrentHashMap)"],
+        ["Best For", "Single-thread collections + removeIf", "Small, read-heavy listener lists", "High-concurrency shared maps/queues"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Removing the second-to-last element of an ArrayList without CME",
+        "explanation": "Due to how `hasNext()` checks `cursor != size`, removing the second-to-last element in a for-each loop can accidentally exit early without throwing CME! Never rely on fail-fast as a synchronization mechanism."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8+", "note": "Collection.removeIf(Predicate) removes matching elements cleanly in O(n) for ArrayList without shifting on every item." }
+    ],
+    "followUps": [
+      { "question": "Why does `CopyOnWriteArrayList` iterator throw `UnsupportedOperationException` on `iterator.remove()`?", "answer": "Because the iterator traverses an immutable snapshot array that cannot alter the underlying live array." },
+      { "question": "Is fail-fast guaranteed to catch every concurrent modification bug?", "answer": "No—`modCount` is not volatile, so fail-fast throws CME on a best-effort basis and must never be used for correctness across threads." },
+      { "question": "Why is `list.removeIf(...)` faster than `iterator.remove()` on a large `ArrayList`?", "answer": "`iterator.remove()` shifts the tail array on every single deletion (O(n^2) total), whereas `ArrayList.removeIf()` compacts kept elements in a single O(n) pass." }
+    ],
+    "references": [
+      { "title": "Java 21 java.util.concurrent Package Summary", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/package-summary.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "fail-fast-vs-safe-flow",
+        "kind": "compare",
+        "title": "Fail-Fast vs Snapshot / Weakly Consistent",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_ff", "label": "Fail-Fast (ArrayList / HashMap)", "tone": "danger" },
+          { "id": "g_fs", "label": "Weakly Consistent / Snapshot", "tone": "success" }
+        ],
+        "nodes": [
+          { "id": "ff_init", "label": "Save expectedModCount", "sublabel": "at iterator() call", "shape": "rounded", "tone": "compute", "group": "g_ff" },
+          { "id": "ff_mut", "label": "Direct list.remove()", "sublabel": "modCount != expected", "shape": "rounded", "tone": "warning", "group": "g_ff" },
+          { "id": "ff_cme", "label": "Throws CME", "sublabel": "unless iterator.remove()", "shape": "rounded", "tone": "danger", "group": "g_ff" },
+          { "id": "fs_init", "label": "Snapshot or Volatile Bins", "sublabel": "CopyOnWrite / CHM", "shape": "rounded", "tone": "compute", "group": "g_fs" },
+          { "id": "fs_mut", "label": "Concurrent Write", "sublabel": "new array / CAS bin", "shape": "rounded", "tone": "memory", "group": "g_fs" },
+          { "id": "fs_ok", "label": "Completes Safely", "sublabel": "zero CME thrown", "shape": "rounded", "tone": "success", "group": "g_fs" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "ff_init", "to": "ff_mut" },
+          { "id": "e2", "from": "ff_mut", "to": "ff_cme" },
+          { "id": "e3", "from": "fs_init", "to": "fs_mut" },
+          { "id": "e4", "from": "fs_mut", "to": "fs_ok" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Start iteration", "narration": "Fail-fast records expectedModCount; concurrent collections take a snapshot or traverse volatile bins.", "highlight": ["ff_init", "fs_init"] },
+          { "id": "s2", "title": "Structural modification occurs", "narration": "Direct mutation increments modCount on fail-fast; concurrent collections swap a copy or update a bin atomically.", "highlight": ["ff_mut", "fs_mut", "e1", "e3"] },
+          { "id": "s3", "title": "Outcome on next()", "narration": "Fail-fast throws ConcurrentModificationException; weakly consistent and snapshot iterators finish cleanly.", "highlight": ["ff_cme", "fs_ok", "e2", "e4"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "COL-012",
+    "topicId": "COL",
+    "slug": "generics-why-they-exist-type-erasure-bounded-types-and-wildcards-pecs",
+    "originalText": "Generics: why they exist, type erasure, bounded types and wildcards (PECS).",
+    "question": "Explain Java Generics: type safety, type erasure, invariance, and PECS (`? extends` vs `? super`).",
+    "correctionNote": null,
+    "aliases": ["java generics pecs", "type erasure java", "extends vs super wildcard"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U7"],
+    "shortAnswer": {
+      "oneLiner": "Generics provide compile-time type safety via type erasure (replacing type params with bounds/Object plus casts) and use PECS: `? extends T` for Producers (read) and `? super T` for Consumers (write).",
+      "answer": "Generics (Java 5) catch `ClassCastException` bugs at compile time and eliminate manual casts. Unlike arrays—which are **covariant** (`Integer[]` is a `Number[]`, risking `ArrayStoreException` at runtime)—generic types are **invariant**: `List<Integer>` is *not* a subtype of `List<Number>`. To write flexible APIs over invariant generics, Java uses bounded wildcards governed by **PECS (Producer Extends, Consumer Super)**: use `List<? extends Number>` when you only **read/produce** `Number`s from the list, and `List<? super Integer>` when you **write/consume** `Integer`s into it. At compile time, **type erasure** removes generic type parameters, replacing them with their upper bound (or `Object`), inserting checked casts at call sites, and generating synthetic bridge methods to preserve polymorphism for backward compatibility.",
+      "keyPoints": [
+        "Compile-time type safety without runtime ClassCastException surprises",
+        "Generics are invariant (List<Integer> is NOT a List<Number>); arrays are covariant",
+        "PECS: Producer Extends (? extends T) to read; Consumer Super (? super T) to write",
+        "Type erasure replaces type params with upper bound/Object + compiler-inserted casts",
+        "Bridge methods preserve overridden generic signatures in bytecode"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Type Erasure and Invariance Exist",
+          "markdown": "Java introduced generics in Java 5 without breaking pre-Java 5 bytecode (JVM binary compatibility). Because types are erased at runtime, you cannot do `new T()`, `instanceof List<String>`, or create `new List<String>[10]`."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How PECS & Type Erasure Work",
+          "markdown": "Trace compile-time type checking and erasure into bytecode:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Producer (? extends T)", "detail": "Reads return at least T (safe to assign to T), but adding elements (except null) is blocked." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Consumer (? super T)", "detail": "Safe to add T or subtypes of T; reads only guarantee Object." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Type Erasure in javac", "detail": "Erases List<String> -> List, inserts (String) casts at callers, and emits bridge methods." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Visualize PECS (`? extends` vs `? super`) and invariant `List<T>` relationships.",
+          "diagramIds": ["generics-pecs-class"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Classic `Collections.copy`-style PECS method (`src` produces, `dest` consumes):"
+        },
+        {
+          "key": "realWorld",
+          "title": "Real-World JDK Signatures Using PECS",
+          "markdown": "`Collections.copy(List<? super T> dest, List<? extends T> src)` and `Stream.map(Function<? super T, ? extends R> mapper)` use PECS everywhere so callers aren't restricted by exact generic invariance."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Raw types (`List list`) disable generic checks completely—prefer unbounded wildcards (`List<?>`) when the element type genuinely doesn't matter."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Generics ergonomics improvements:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Expect erasure and wildcard questions:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**PECS = Producer Extends, Consumer Super** (Joshua Bloch, *Effective Java*). Get from `extends`, Put into `super`."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Oracle Java Generics Tutorial:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "generics-pecs-demo",
+        "title": "PECS Copy Helper (Java 21)",
+        "language": "java",
+        "filename": "GenericsPecsDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class GenericsPecsDemo {\n    static <T> void copyAll(List<? extends T> producer, List<? super T> consumer) {\n        for (T item : producer) {\n            consumer.add(item);\n        }\n    }\n\n    public static void main(String[] args) {\n        List<Integer> ints = List.of(10, 20, 30);\n        List<Number> nums = new ArrayList<>();\n        copyAll(ints, nums); // Integer extends Number, Number super Integer\n        System.out.println(nums);\n    }\n}",
+        "expectedOutput": "[10, 20, 30]"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Trying to overload methods differing only by erased generic parameter",
+        "explanation": "`void print(List<String> a)` and `void print(List<Integer> b)` fail to compile in the same class because both erase to `print(List)`."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7+", "note": "Diamond operator `<>` infers generic type arguments on constructor calls." },
+      { "ecosystem": "Java 10+", "note": "`var` infers local variable generic types cleanly." }
+    ],
+    "followUps": [
+      { "question": "Why is `List<Integer>` NOT a subtype of `List<Number>`?", "answer": "If it were, you could pass `List<Integer>` as `List<Number>`, call `nums.add(3.14)`, and break type safety when reading `Integer`s back. Invariance prevents that at compile time." },
+      { "question": "What is a bridge method in Java bytecode?", "answer": "When a class implements `Comparable<String>` (`compareTo(String)`), type erasure expects `compareTo(Object)`. `javac` generates a synthetic `compareTo(Object)` bridge method that casts to `String` and delegates to `compareTo(String)`." },
+      { "question": "What is the difference between `List<?>` and `List<Object>`?", "answer": "You can pass `List<String>` to `List<?>`, whereas `List<Object>` only accepts `List<Object>`. Inside `List<?>`, you can only read `Object` and add `null`." }
+    ],
+    "references": [
+      { "title": "Oracle Java Tutorial: Type Erasure & Wildcards", "url": "https://docs.oracle.com/javase/tutorial/java/generics/erasure.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "generics-pecs-class",
+        "kind": "class",
+        "title": "Generics PECS (? extends vs ? super)",
+        "direction": "LR",
+        "nodes": [
+          { "id": "prod", "label": "List<? extends Number>", "shape": "class", "tone": "compute", "classBody": { "stereotype": "«Producer (Read)»", "methods": ["+ get(i): Number", "- add(): blocked"] } },
+          { "id": "inv", "label": "List<Number>", "shape": "class", "tone": "memory", "classBody": { "stereotype": "«Invariant»", "methods": ["+ get(): Number", "+ add(Number)"] } },
+          { "id": "cons", "label": "List<? super Integer>", "shape": "class", "tone": "success", "classBody": { "stereotype": "«Consumer (Write)»", "methods": ["+ add(Integer)", "+ get(): Object only"] } }
+        ],
+        "edges": [
+          { "id": "e1", "from": "inv", "to": "prod", "kind": "inherits", "label": "reads safely" },
+          { "id": "e2", "from": "inv", "to": "cons", "kind": "inherits", "label": "accepts writes" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Invariant baseline", "narration": "List<Integer> is NOT a List<Number>; exact generic types are invariant.", "highlight": ["inv"] },
+          { "id": "s2", "title": "Producer Extends (? extends T)", "narration": "Accepts List<Integer> or List<Double> for safe reading as Number; blocks writes.", "highlight": ["prod", "e1"] },
+          { "id": "s3", "title": "Consumer Super (? super T)", "narration": "Accepts List<Integer>, List<Number>, or List<Object> for safe Integer insertion.", "highlight": ["cons", "e2"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "COL-013",
+    "topicId": "COL",
+    "slug": "comparable-vs-comparator",
+    "originalText": "Comparable vs Comparator.",
+    "question": "What is the difference between `Comparable` and `Comparator` in Java?",
+    "correctionNote": null,
+    "aliases": ["comparable vs comparator", "comparator comparing thencomparing", "consistent with equals"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "`Comparable` defines a class's single natural ordering (`compareTo`), while `Comparator` defines external, flexible, multi-field orderings (`compare`) without modifying the class.",
+      "answer": "`Comparable<T>` (`java.lang`) is implemented by the class itself to define its **single natural ordering** via `compareTo(T other)`—for example `String`, `Integer`, and `LocalDate`. `Comparator<T>` (`java.util`) is an **external strategy** (`compare(T a, T b)`) that lets you define many custom orderings (by price, by date descending, by name ignoring case) without touching the target class, which is essential for third-party classes or multi-field sorting. Since Java 8, `Comparator` is a `@FunctionalInterface` with fluent combinators like `Comparator.comparing(User::role).thenComparingInt(User::age).reversed()` and null-safe wrappers (`nullsFirst`, `nullsLast`). For `TreeSet` and `TreeMap`, keep `compareTo`/`compare` consistent with `equals()`.",
+      "keyPoints": [
+        "Comparable (java.lang): single natural order inside the class via compareTo(T)",
+        "Comparator (java.util): external, multiple custom orderings via compare(T, T)",
+        "Java 8+ fluent chains: Comparator.comparing(...).thenComparing(...).reversed()",
+        "Keep ordering consistent with equals() for TreeSet / TreeMap"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Separating External Ordering Matters",
+          "markdown": "A `Product` class only has one natural order (e.g. by SKU or ID), but a storefront needs to sort products by price, rating, newest, or popularity—and sometimes sort third-party JDK classes whose source you don't own."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How Natural vs External Sorting Integrates with Collections",
+          "markdown": "Compare `Comparable` and `Comparator` contracts:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Comparable (Natural order)", "detail": "Implemented inside domain class (`class Task implements Comparable<Task>`); enables `Collections.sort(list)` and `new TreeSet<>()`." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Comparator (Strategy)", "detail": "Passed externally to `list.sort(comp)`, `stream.sorted(comp)`, or `new TreeMap<>(comp)`." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Java 8 combinators", "detail": "Compose multi-key, null-safe, and reversed comparators declaratively." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare internal `Comparable` vs external `Comparator` side by side.",
+          "diagramIds": ["comparable-vs-comparator-cmp"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Combining `Comparable` natural ordering with fluent Java 8+ `Comparator` chains:"
+        },
+        {
+          "key": "comparison",
+          "title": "Comparable vs Comparator",
+          "markdown": "Key interview comparison:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Avoid Subtraction Overflow in Comparators",
+          "markdown": "Never write `(a, b) -> a.id() - b.id()`! If `a.id()` is `-2_000_000_000` and `b.id()` is `2_000_000_000`, integer overflow flips the sign and breaks TimSort. Always use `Integer.compare(a.id(), b.id())` or `Comparator.comparingInt(...)`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "`BigDecimal` has a famous trap: `new BigDecimal(\"1.0\").compareTo(new BigDecimal(\"1.00\")) == 0`, while `.equals()` returns `false`! Putting them in a `TreeSet` treats them as equal while `HashSet` keeps both."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Java 8+ Comparator methods:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Comparable = Self (`this.compareTo(other)`); Comparator = Referee (`compare(a, b)`).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JDK 21 Comparator Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "comparable-comparator-demo",
+        "title": "Comparable + Chained Comparator (Java 21)",
+        "language": "java",
+        "filename": "CompareDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.Comparator;\nimport java.util.List;\n\npublic class CompareDemo {\n    record Task(int priority, String name) implements Comparable<Task> {\n        @Override public int compareTo(Task o) { return Integer.compare(priority, o.priority); }\n    }\n\n    public static void main(String[] args) {\n        var tasks = new ArrayList<>(List.of(new Task(2, \"Docs\"), new Task(1, \"Fix\"), new Task(1, \"Build\")));\n        Collections.sort(tasks);\n        System.out.println(\"Natural: \" + tasks);\n\n        tasks.sort(Comparator.comparingInt(Task::priority).thenComparing(Task::name));\n        System.out.println(\"Chained: \" + tasks);\n    }\n}",
+        "expectedOutput": "Natural: [Task[priority=1, name=Fix], Task[priority=1, name=Build], Task[priority=2, name=Docs]]\nChained: [Task[priority=1, name=Build], Task[priority=1, name=Fix], Task[priority=2, name=Docs]]"
+      }
+    ],
+    "compareTable": {
+      "title": "Comparable vs Comparator",
+      "columns": ["Dimension", "Comparable<T>", "Comparator<T>"],
+      "rows": [
+        ["Package", "java.lang", "java.util"],
+        ["Method Signature", "int compareTo(T o)", "int compare(T o1, T o2)"],
+        ["Where Implemented", "Inside the target class itself", "Separate class, lambda, or method ref"],
+        ["Number of Orderings", "Single natural order", "Unlimited custom orderings"],
+        ["Modifies Original Class?", "Yes", "No (works on third-party classes)"],
+        ["Java 8+ Fluent Helpers", "N/A", "comparing(), thenComparing(), reversed(), nullsLast()"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Integer subtraction overflow `(a, b) -> a.val - b.val`",
+        "explanation": "Integer overflow produces wrong signs for large negative/positive gaps and violates Comparator transitivity (throwing IllegalArgumentException in TimSort). Use Integer.compare() or Comparator.comparingInt()."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8+", "note": "Comparator became a @FunctionalInterface with comparing, thenComparing, reversed, nullsFirst, and nullsLast." }
+    ],
+    "followUps": [
+      { "question": "What does 'consistent with equals' mean and when does it matter?", "answer": "It means `a.compareTo(b) == 0` iff `a.equals(b)`. Sorted collections like `TreeSet` and `TreeMap` use comparison instead of `equals()` to check key/element uniqueness." },
+      { "question": "What sorting algorithm does `List.sort` / `Arrays.sort` for objects use?", "answer": "TimSort (a hybrid stable merge sort + insertion sort), which is O(n log n) worst-case and O(n) on nearly sorted data." },
+      { "question": "How do you safely handle null values when sorting with a Comparator?", "answer": "Wrap the comparator with `Comparator.nullsFirst(comp)` or `Comparator.nullsLast(comp)`." }
+    ],
+    "references": [
+      { "title": "Java 21 Comparator Javadoc", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Comparator.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "comparable-vs-comparator-cmp",
+        "kind": "compare",
+        "title": "Comparable vs Comparator",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_cble", "label": "Comparable (Natural)", "tone": "compute" },
+          { "id": "g_ctor", "label": "Comparator (External)", "tone": "success" }
+        ],
+        "nodes": [
+          { "id": "cb_impl", "label": "Inside Target Class", "sublabel": "java.lang.Comparable", "shape": "rounded", "tone": "compute", "group": "g_cble" },
+          { "id": "cb_one", "label": "1 Natural Ordering", "sublabel": "this.compareTo(other)", "shape": "rounded", "tone": "compute", "group": "g_cble" },
+          { "id": "ct_impl", "label": "External Strategy", "sublabel": "java.util.Comparator", "shape": "rounded", "tone": "success", "group": "g_ctor" },
+          { "id": "ct_many", "label": "Many Custom Orders", "sublabel": "comparing().thenComparing()", "shape": "rounded", "tone": "success", "group": "g_ctor" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "cb_impl", "to": "cb_one" },
+          { "id": "e2", "from": "ct_impl", "to": "ct_many" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Where ordering lives", "narration": "Comparable lives inside the entity class; Comparator lives externally as a functional strategy.", "highlight": ["cb_impl", "ct_impl"] },
+          { "id": "s2", "title": "Flexibility & composition", "narration": "Comparable gives one natural order, while Comparator supports arbitrary chained multi-key orderings.", "highlight": ["cb_one", "ct_many", "e1", "e2"] },
+          { "id": "s3", "title": "Safe comparison rule", "narration": "Both should use Integer.compare / Comparator.comparingInt instead of subtraction to avoid overflow.", "highlight": ["cb_one", "ct_many"] }
+        ]
+      }
+    ]
   }
 ]

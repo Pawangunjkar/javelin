@@ -310,5 +310,1051 @@
         ]
       }
     ]
+  },
+  {
+    "id": "CJ-002",
+    "topicId": "CJ",
+    "slug": "explain-the-four-oop-pillars-with-java-examples-encapsulation-abstraction-inheritance-polymorphism",
+    "originalText": "Explain the four OOP pillars with Java examples: encapsulation, abstraction, inheritance, polymorphism.",
+    "question": "Explain the four OOP pillars with Java examples: encapsulation, abstraction, inheritance, and polymorphism.",
+    "correctionNote": null,
+    "aliases": ["four oop pillars java", "encapsulation abstraction inheritance polymorphism"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U13"],
+    "shortAnswer": {
+      "oneLiner": "Java's four OOP pillars are Encapsulation (hide state), Abstraction (hide complexity), Inheritance (IS-A reuse), and Polymorphism (same call, runtime-specific behavior).",
+      "answer": "Java's four OOP pillars work together to keep large codebases modular and safe to change. Encapsulation bundles private fields with validated public methods so invariants can never be corrupted externally. Abstraction exposes only what an object does—not how—using interfaces and abstract classes. Inheritance models IS-A specialization via `extends` so subclasses reuse and extend base behavior, though Java forbids multiple class inheritance to avoid the diamond problem of conflicting state. Polymorphism lets callers code against a supertype while executing subtype-specific logic: compile-time polymorphism via method overloading, and runtime polymorphism via method overriding and dynamic dispatch.",
+      "keyPoints": [
+        "Encapsulation: private state + controlled accessors enforcing invariants",
+        "Abstraction: programming to contracts (interfaces/abstract classes)",
+        "Inheritance: IS-A reuse via extends (single class inheritance avoids state diamond)",
+        "Polymorphism: compile-time (overloading) vs runtime (overriding / dynamic dispatch)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why the Four Pillars Matter Together",
+          "markdown": "Each pillar solves a different coupling problem: **Encapsulation** protects data integrity, **Abstraction** decouples callers from concrete vendors, **Inheritance** shares an IS-A contract, and **Polymorphism** lets new variants plug in without modifying callers (Open/Closed Principle)."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How Each Pillar Maps to Java Constructs",
+          "markdown": "Trace how a `Notification` hierarchy applies all four pillars:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Abstraction (Contract)", "detail": "Define Notifier interface or abstract BaseNotifier exposing send(msg)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Encapsulation (Invariants)", "detail": "Keep private final fields (e.g. target, retryCount) validated inside constructor/methods." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Inheritance (IS-A)", "detail": "EmailNotifier and SmsNotifier extend BaseNotifier to reuse retry/audit helpers." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Polymorphism (Dispatch)", "detail": "Caller invokes notifier.send(msg); JVM dispatches dynamically to the runtime class." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Inspect the UML class diagram showing how `Notifier` contracts, encapsulated fields, and concrete subclasses connect.",
+          "diagramIds": ["oop-pillars-class"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "All four pillars demonstrated in a compact notification example:"
+        },
+        {
+          "key": "comparison",
+          "title": "The Four OOP Pillars Compared",
+          "markdown": "Quick comparison across purpose, Java mechanism, and common pitfalls:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Where This Shows Up in Spring & JDK",
+          "markdown": "Spring's `PlatformTransactionManager` uses abstraction and polymorphism across `DataSourceTransactionManager` and `JpaTransactionManager`, while `ArrayList` encapsulates its backing `Object[] elementData` array and bounds checks."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Overusing inheritance for code reuse when there is no true IS-A relationship creates fragile base classes—prefer composition (`HAS-A`) over inheritance."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Modern Java OOP enhancements:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Expect follow-ups on multiple inheritance and composition:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**A-PIE:** **A**bstraction (contract), **P**olymorphism (many forms), **I**nheritance (IS-A), **E**ncapsulation (protect data)."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Oracle Java Tutorials:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "oop-pillars-demo",
+        "title": "All Four OOP Pillars in Java 21",
+        "language": "java",
+        "filename": "OopPillarsDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.List;\n\npublic class OopPillarsDemo {\n    interface Notifier { // Abstraction\n        void send(String msg);\n    }\n\n    static abstract class BaseNotifier implements Notifier {\n        private final String channel; // Encapsulation\n        protected BaseNotifier(String channel) {\n            if (channel == null || channel.isBlank()) throw new IllegalArgumentException();\n            this.channel = channel;\n        }\n        protected String channel() { return channel; }\n    }\n\n    static class EmailNotifier extends BaseNotifier { // Inheritance\n        EmailNotifier() { super(\"EMAIL\"); }\n        @Override public void send(String msg) { System.out.println(channel() + \": \" + msg); }\n    }\n\n    static class SmsNotifier extends BaseNotifier {\n        SmsNotifier() { super(\"SMS\"); }\n        @Override public void send(String msg) { System.out.println(channel() + \": \" + msg); }\n    }\n\n    public static void main(String[] args) {\n        List<Notifier> channels = List.of(new EmailNotifier(), new SmsNotifier());\n        channels.forEach(n -> n.send(\"Deploy succeeded\")); // Runtime Polymorphism\n    }\n}",
+        "expectedOutput": "EMAIL: Deploy succeeded\nSMS: Deploy succeeded"
+      }
+    ],
+    "compareTable": {
+      "title": "The Four OOP Pillars",
+      "columns": ["Pillar", "Core Goal", "Java Mechanism", "Compile vs Runtime", "Common Mistake", "JDK / Spring Example"],
+      "rows": [
+        ["Encapsulation", "Protect invariants & hide internal state", "private fields + validated methods", "Compile-time visibility", "Blind getters/setters exposing mutable lists", "ArrayList elementData + size"],
+        ["Abstraction", "Expose what, hide how", "interface, abstract class, sealed", "Design / API boundary", "Coupling services to concrete SDKs", "List, PlatformTransactionManager"],
+        ["Inheritance", "IS-A specialization & reuse", "extends (single class)", "Static class hierarchy", "Using inheritance just to share helpers", "InputStream -> FileInputStream"],
+        ["Polymorphism (Compile)", "Same method name, different params", "Method overloading", "Resolved at compile time", "Thinking return type alone overloads", "PrintStream.println(...)"],
+        ["Polymorphism (Runtime)", "Same signature, subtype behavior", "Method overriding + vtable dispatch", "Resolved at runtime", "Trying to override static/private methods", "List.add() on ArrayList vs LinkedList"],
+        ["Composition (Alternative)", "HAS-A flexible behavior reuse", "Injected interface fields", "Runtime wiring (DI)", "Deep 5-level inheritance trees", "OrderService -> PaymentGateway"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Confusing encapsulation with getters and setters on every field",
+        "explanation": "Exposing raw setters for every private field breaks encapsulation invariants. Real encapsulation exposes domain operations (like `withdraw(amount)`) that validate rules before mutating state."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 17+", "note": "Sealed classes/interfaces let you model closed inheritance hierarchies safely with exhaustive switch matching." }
+    ],
+    "followUps": [
+      { "question": "Why doesn't Java support multiple inheritance of classes?", "answer": "To avoid the diamond problem where two superclasses define conflicting instance fields or method implementations—leading to ambiguity and fragile constructor chaining. Java supports multiple inheritance of type via interfaces instead." },
+      { "question": "When should you prefer composition over inheritance?", "answer": "Whenever the relationship isn't strictly IS-A across the whole contract, or when you want to swap behavior at runtime (Strategy pattern) without coupling to a superclass's internal lifecycle." },
+      { "question": "Are static methods polymorphic in Java?", "answer": "No—static methods are bound at compile time to the reference type (method hiding), not dynamically dispatched on the runtime instance." }
+    ],
+    "references": [
+      { "title": "Oracle Java Tutorial: Object-Oriented Programming Concepts", "url": "https://docs.oracle.com/javase/tutorial/java/concepts/index.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "oop-pillars-class",
+        "kind": "class",
+        "title": "OOP Pillars Class Hierarchy",
+        "direction": "TB",
+        "nodes": [
+          { "id": "iface", "label": "Notifier", "shape": "class", "tone": "compute", "classBody": { "stereotype": "«interface»", "methods": ["+ send(msg)"] } },
+          { "id": "base", "label": "BaseNotifier", "shape": "class", "tone": "memory", "classBody": { "stereotype": "«abstract»", "fields": ["- channel: String"], "methods": ["# channel()"] } },
+          { "id": "email", "label": "EmailNotifier", "shape": "class", "tone": "success", "classBody": { "methods": ["+ send(msg)"] } },
+          { "id": "sms", "label": "SmsNotifier", "shape": "class", "tone": "success", "classBody": { "methods": ["+ send(msg)"] } }
+        ],
+        "edges": [
+          { "id": "e1", "from": "base", "to": "iface", "kind": "implements" },
+          { "id": "e2", "from": "email", "to": "base", "kind": "inherits" },
+          { "id": "e3", "from": "sms", "to": "base", "kind": "inherits" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Abstraction contract", "narration": "Notifier exposes send(msg) while hiding transport details from callers.", "highlight": ["iface"] },
+          { "id": "s2", "title": "Encapsulation in BaseNotifier", "narration": "BaseNotifier protects private channel state and enforces validation in its constructor.", "highlight": ["base", "e1"] },
+          { "id": "s3", "title": "Inheritance by subtypes", "narration": "EmailNotifier and SmsNotifier extend BaseNotifier (IS-A).", "highlight": ["email", "sms", "e2", "e3"] },
+          { "id": "s4", "title": "Runtime polymorphism", "narration": "Calling send() on a Notifier reference dynamically dispatches to EmailNotifier or SmsNotifier.", "highlight": ["iface", "email", "sms"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-004",
+    "topicId": "CJ",
+    "slug": "interface-vs-abstract-class-what-are-the-differences-and-how-did-java-8-9-default-static-private-methods-change-the-answ",
+    "originalText": "Interface vs abstract class: what are the differences, and how did Java 8/9 (default, static, private methods) change the answer?",
+    "question": "Interface vs abstract class: what are the differences, and how did Java 8, 9, and 17 change the answer?",
+    "correctionNote": "Updated for Java 8 (default/static), Java 9 (private interface methods), and Java 17 (sealed classes & interfaces).",
+    "aliases": ["interface vs abstract class java", "java 8 default static private interface"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U2", "U42"],
+    "shortAnswer": {
+      "oneLiner": "Interfaces define stateless contracts with multiple implementation (plus Java 8/9 default/static/private methods), while abstract classes share instance state and constructors.",
+      "answer": "Both interfaces and abstract classes define abstractions you cannot instantiate directly, but they serve different design needs. An **abstract class** can hold mutable instance fields, constructors, and `protected` or package-private state/methods, making it ideal when closely related subclasses share state and partial implementation—though a class can only extend one superclass. An **interface** defines a pure capability contract that any unrelated class can implement, and a class can implement multiple interfaces. Java 8 allowed interfaces to add `default` and `static` methods (to evolve APIs like `Collection.stream()` without breaking implementations), and Java 9 added `private` helper methods so `default` methods can share code. Still, interfaces **cannot** have instance fields or constructors. Since Java 17, both can be `sealed` to restrict which subtypes exist.",
+      "keyPoints": [
+        "Abstract class: instance fields, constructors, non-public members, single inheritance",
+        "Interface: no instance state/constructors, multiple implementation",
+        "Java 8: default & static methods allow backward-compatible API evolution",
+        "Java 9: private interface methods share helper logic between default methods",
+        "Java 17: sealed classes and sealed interfaces restrict permitted subtypes"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Java Still Needs Both Interfaces and Abstract Classes",
+          "markdown": "Even after Java 8 added `default` methods, interfaces remain **stateless** (all fields are `public static final` constants). Whenever shared behavior requires mutable instance state, constructor invariants, or `protected` template hooks, an abstract class is the right tool."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Choosing Between Interface and Abstract Class",
+          "markdown": "Compare how both constructs structure capabilities and shared state:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Capability contract (Interface)", "detail": "Use an interface for cross-cutting capabilities (Comparable, Serializable, PaymentGateway) across unrelated classes." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Shared state & template (Abstract)", "detail": "Use an abstract class when subclasses share instance fields, constructors, or protected lifecycle hooks." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Java 8/9/17 evolution", "detail": "Interfaces can include default/static/private methods for stateless helpers, and sealed permits for closed hierarchies." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare the capabilities and structural rules of interfaces vs abstract classes side by side.",
+          "diagramIds": ["interface-vs-abstract-compare"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Java 9 private helper + Java 8 default/static methods in an interface alongside an abstract base class:"
+        },
+        {
+          "key": "comparison",
+          "title": "Interface vs Abstract Class (Java 21)",
+          "markdown": "Complete interview comparison:"
+        },
+        {
+          "key": "realWorld",
+          "title": "JDK & Spring Pattern: Interface + Abstract Skeleton",
+          "markdown": "The JDK frequently pairs an interface with a skeletal abstract class—such as `List` + `AbstractList` and `Map` + `AbstractMap`—giving callers interface flexibility and implementers a reusable base."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Don't say 'interfaces cannot have implemented methods'—Java 8 added `default`/`static` and Java 9 added `private` methods."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Timeline of interface capabilities:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Expect diamond-problem questions for default methods:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Interface = CAN-DO (stateless badge); Abstract class = IS-A (shared DNA + state).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Oracle Java Docs:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "interface-abstract-demo",
+        "title": "Interface Default/Private Methods + Abstract Class (Java 21)",
+        "language": "java",
+        "filename": "InterfaceAbstractDemo.java",
+        "runnableStandalone": true,
+        "code": "public class InterfaceAbstractDemo {\n    interface Auditable {\n        default String auditTag(String op) { return formatTag(op); }\n        private String formatTag(String op) { return \"[AUDIT:\" + op.toUpperCase() + \"]\"; } // Java 9\n    }\n\n    static abstract class Repo implements Auditable {\n        protected final String table;\n        protected Repo(String table) { this.table = table; }\n        public abstract String findById(long id);\n    }\n\n    static class OrderRepo extends Repo {\n        OrderRepo() { super(\"orders\"); }\n        @Override public String findById(long id) {\n            return auditTag(\"read\") + \" \" + table + \"#\" + id;\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(new OrderRepo().findById(7));\n    }\n}",
+        "expectedOutput": "[AUDIT:READ] orders#7"
+      }
+    ],
+    "compareTable": {
+      "title": "Interface vs Abstract Class",
+      "columns": ["Dimension", "Interface", "Abstract Class"],
+      "rows": [
+        ["Multiple Inheritance", "Class can implement many interfaces", "Class can extend only one class"],
+        ["Instance Fields", "Not allowed (only public static final)", "Allowed (mutable, final, any visibility)"],
+        ["Constructors", "Not allowed", "Allowed (called via super() by subclasses)"],
+        ["Method Implementations", "abstract, default, static, private (Java 8/9)", "abstract + concrete methods of any visibility"],
+        ["Access Modifiers", "public or private (helper methods)", "public, protected, package-private, private"],
+        ["Design Intent", "Contract / capability (CAN-DO)", "Shared base state & template (IS-A)"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Calling an interface static method through an implementing class",
+        "explanation": "Interface static methods are not inherited—you must call `MyInterface.helper()`, not `ImplClass.helper()`."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 8", "note": "Added default and static methods to interfaces." },
+      { "ecosystem": "Java 9", "note": "Added private and private static methods to interfaces." },
+      { "ecosystem": "Java 17", "note": "Added sealed classes and sealed interfaces (JEP 409)." }
+    ],
+    "followUps": [
+      { "question": "How does Java resolve two conflicting default methods from two interfaces?", "answer": "Three rules: (1) a concrete class method always wins over an interface default; (2) a more specific sub-interface wins; (3) otherwise javac forces you to override and explicitly pick via `InterfaceA.super.method()`." },
+      { "question": "Can an interface extend multiple interfaces?", "answer": "Yes, `interface C extends A, B` is valid; interfaces extend other interfaces and never implement them." },
+      { "question": "Why were default methods introduced in Java 8?", "answer": "So existing JDK interfaces like Collection and List could gain methods like stream() and forEach() without breaking millions of existing implementations." }
+    ],
+    "references": [
+      { "title": "Oracle Java Tutorial: Abstract Methods and Classes", "url": "https://docs.oracle.com/javase/tutorial/java/IandI/abstract.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "interface-vs-abstract-compare",
+        "kind": "compare",
+        "title": "Interface vs Abstract Class",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_iface", "label": "Interface (CAN-DO)", "tone": "compute" },
+          { "id": "g_abs", "label": "Abstract Class (IS-A)", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "i_state", "label": "No Instance State", "sublabel": "public static final only", "shape": "rounded", "tone": "compute", "group": "g_iface" },
+          { "id": "i_meth", "label": "default / static / private", "sublabel": "Java 8 & 9 stateless helpers", "shape": "rounded", "tone": "compute", "group": "g_iface" },
+          { "id": "i_mult", "label": "Multiple Implements", "sublabel": "implements A, B, C", "shape": "rounded", "tone": "success", "group": "g_iface" },
+          { "id": "a_state", "label": "Instance Fields + Ctor", "sublabel": "shared mutable/final state", "shape": "rounded", "tone": "memory", "group": "g_abs" },
+          { "id": "a_meth", "label": "protected / package hooks", "sublabel": "template method pattern", "shape": "rounded", "tone": "memory", "group": "g_abs" },
+          { "id": "a_single", "label": "Single Inheritance", "sublabel": "extends BaseOnly", "shape": "rounded", "tone": "warning", "group": "g_abs" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "i_state", "to": "i_meth" },
+          { "id": "e2", "from": "i_meth", "to": "i_mult" },
+          { "id": "e3", "from": "a_state", "to": "a_meth" },
+          { "id": "e4", "from": "a_meth", "to": "a_single" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "State & constructors", "narration": "Interfaces hold no instance fields or constructors; abstract classes share state and constructors.", "highlight": ["i_state", "a_state"] },
+          { "id": "s2", "title": "Method capabilities", "narration": "Java 8/9 gave interfaces default/static/private methods, while abstract classes allow protected/package hooks.", "highlight": ["i_meth", "a_meth", "e1", "e3"] },
+          { "id": "s3", "title": "Inheritance multiplicity", "narration": "Classes can implement many interfaces but extend only one abstract class.", "highlight": ["i_mult", "a_single", "e2", "e4"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-011",
+    "topicId": "CJ",
+    "slug": "why-is-string-immutable-in-java",
+    "originalText": "Why is String immutable in Java?",
+    "question": "Why is `String` immutable in Java, and how does it work internally?",
+    "correctionNote": null,
+    "aliases": ["why string is immutable java", "string pool immutability", "compact strings java 9"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U6"],
+    "shortAnswer": {
+      "oneLiner": "String is immutable to make String Pool interning safe, cache hashCodes for HashMap keys, guarantee thread safety, and prevent security tampering of class names, URLs, and file paths.",
+      "answer": "Java made `String` immutable (`final` class wrapping a `private final byte[] value` with no mutators) for four major reasons. First, **String Pool sharing**: multiple variables can safely point to the same pooled `\"abc\"` instance without one caller mutating another's text. Second, **security**: class names, database URLs, sockets, and file paths are passed as `String`s—if mutable, a caller could swap a path after security validation (TOCTOU attack). Third, **cached `hashCode`**: `String` lazily caches its `hash` field so `HashMap` and `HashSet` lookups never recompute hashes or lose keys in wrong buckets. Fourth, **thread safety**: immutable objects are inherently thread-safe with zero synchronization. Since Java 9 (Compact Strings, JEP 254), `String` stores `byte[]` plus a 1-byte `coder` (LATIN1 or UTF16), cutting memory nearly in half for ASCII text.",
+      "keyPoints": [
+        "Enables safe String Pool sharing / deduplication",
+        "Security for classloading, file paths, network hosts, and DB URLs",
+        "Safe HashMap/HashSet keys with lazily cached hashCode",
+        "Inherent thread safety without synchronization",
+        "Java 9 Compact Strings: private final byte[] + coder (LATIN1 / UTF16)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Immutability Is Foundational to Java",
+          "markdown": "Strings are the most allocated objects in typical JVM heaps (often 25–40% of live memory). Immutability lets the JVM safely share literals, deduplicate identical strings in G1GC, and use strings as trustworthy map keys and security parameters."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How String Enforces Immutability",
+          "markdown": "Inspect `java.lang.String`'s internal design:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "final class", "detail": "String cannot be subclassed to override methods like equals() or hashCode()." },
+            { "stepNumber": 2, "stepId": "s2", "title": "private final byte[] + coder", "detail": "Backing array is never exposed; constructors copy incoming char[]/byte[] defensively." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Cached hashCode", "detail": "hash field is computed at most once and reused on every HashMap lookup." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Transformations return new String", "detail": "Methods like concat(), replace(), and toUpperCase() allocate a new String instead of mutating." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "See how `s1` and `s2` safely share the same pooled `String` instance while `s1.concat(...)` allocates a new object.",
+          "diagramIds": ["string-immutability-mem"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Verifying that String transformations never mutate the original reference:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Compact Strings (Java 9) & G1 String Deduplication",
+          "markdown": "In Java 8, `String` used `char[]` (2 bytes per char). Java 9 switched to `byte[]` + `coder` (`LATIN1` = 1 byte/char, `UTF16` = 2 bytes/char), dramatically reducing GC pressure."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Storing passwords or secrets in `String` keeps them on the heap until GC (and potentially in String Pool if interned); security-sensitive APIs prefer `char[]` or `byte[]` that can be zeroed immediately."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Key JVM optimizations built on String immutability:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**P-S-H-T:** **P**ool sharing, **S**ecurity, **H**ashCode caching, **T**hread safety."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JEP 254 & JDK 21 String Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "string-immutable-demo",
+        "title": "String Immutability & New Reference Creation (Java 21)",
+        "language": "java",
+        "filename": "StringImmutableDemo.java",
+        "runnableStandalone": true,
+        "code": "public class StringImmutableDemo {\n    public static void main(String[] args) {\n        String s1 = \"java\";\n        String s2 = \"java\";\n        String s3 = s1.toUpperCase();\n        System.out.println(\"s1 == s2 (pooled): \" + (s1 == s2));\n        System.out.println(\"s1 unchanged: \" + s1);\n        System.out.println(\"s3 new instance: \" + s3 + \", same ref? \" + (s1 == s3));\n    }\n}",
+        "expectedOutput": "s1 == s2 (pooled): true\ns1 unchanged: java\ns3 new instance: JAVA, same ref? false"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Concatenating Strings in a loop with +",
+        "explanation": "Because String is immutable, `res += item` inside a loop allocates a new String on every iteration (O(n^2) copying). Use StringBuilder inside loops."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7", "note": "String Pool moved from PermGen to the main Heap." },
+      { "ecosystem": "Java 9 (JEP 254)", "note": "Compact Strings switched backing storage from char[] to byte[] + coder." }
+    ],
+    "followUps": [
+      { "question": "Why should passwords be stored in char[] instead of String?", "answer": "A char[] can be overwritten with zeros immediately after authentication, whereas an immutable String stays readable in heap memory (or heap dumps) until garbage collected." },
+      { "question": "Does `s1.concat(\"\")` create a new String object?", "answer": "In the JDK, if the appended string is empty, `concat()` returns `this` as an optimization because String is immutable." },
+      { "question": "Why is String `final`?", "answer": "If a subclass could override equals(), hashCode(), or charAt(), someone could pass a mutable FakeString subclass where a trustworthy String is expected." }
+    ],
+    "references": [
+      { "title": "JEP 254: Compact Strings", "url": "https://openjdk.org/jeps/254" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "string-immutability-mem",
+        "kind": "memory",
+        "title": "String Immutability & Pool Sharing",
+        "direction": "LR",
+        "groups": [
+          { "id": "stack", "label": "Stack References", "tone": "compute" },
+          { "id": "heap", "label": "Heap / String Pool", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "v1", "label": "s1 = \"java\"", "shape": "rounded", "tone": "compute", "group": "stack" },
+          { "id": "v2", "label": "s2 = \"java\"", "shape": "rounded", "tone": "compute", "group": "stack" },
+          { "id": "v3", "label": "s3 = s1.toUpperCase()", "shape": "rounded", "tone": "compute", "group": "stack" },
+          { "id": "p1", "label": "String(\"java\")", "sublabel": "final byte[] + cached hash", "shape": "stack", "tone": "success", "group": "heap" },
+          { "id": "h2", "label": "String(\"JAVA\")", "sublabel": "new Heap instance", "shape": "stack", "tone": "warning", "group": "heap" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "v1", "to": "p1", "kind": "reference" },
+          { "id": "e2", "from": "v2", "to": "p1", "kind": "reference" },
+          { "id": "e3", "from": "v3", "to": "h2", "kind": "reference" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Pooled String #1", "narration": "s1 points to immutable pooled String(\"java\") backed by a private final byte[] and cached hash.", "highlight": ["v1", "p1", "e1"] },
+          { "id": "s2", "title": "Safe sharing", "narration": "s2 reuses the exact same pooled object safely because neither s1 nor s2 can mutate it.", "highlight": ["v2", "p1", "e2"] },
+          { "id": "s3", "title": "New String on transform", "narration": "Calling toUpperCase() leaves \"java\" untouched and allocates a brand-new String(\"JAVA\").", "highlight": ["v3", "h2", "e3"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-013",
+    "topicId": "CJ",
+    "slug": "string-vs-stringbuilder-vs-stringbuffer",
+    "originalText": "String vs StringBuilder vs StringBuffer.",
+    "question": "What is the difference between `String`, `StringBuilder`, and `StringBuffer`?",
+    "correctionNote": null,
+    "aliases": ["string vs stringbuilder vs stringbuffer", "stringconcatfactory java 9"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "String is immutable and thread-safe; StringBuilder is mutable and fast for single-threaded loops; StringBuffer is a legacy synchronized mutable alternative.",
+      "answer": "`String` is immutable—every modification allocates a new object—making it inherently thread-safe and ideal for constants, map keys, and return values. `StringBuilder` and `StringBuffer` both extend `AbstractStringBuilder` and maintain a mutable, resizable `byte[]` buffer so appending is amortized O(1). `StringBuilder` (Java 5+) is **unsynchronized** and therefore fastest, making it the standard choice inside methods or single-threaded loops. `StringBuffer` (Java 1.0) synchronizes its public methods, adding locking overhead that is rarely needed today. For single-expression `+` concatenation (like `\"Hi \" + name`), Java 9+ compiles to `invokedynamic` via `StringConcatFactory`, which is even faster than manual `StringBuilder` chaining—though loops still require an explicit `StringBuilder`.",
+      "keyPoints": [
+        "String: immutable, thread-safe, String Pool eligible",
+        "StringBuilder: mutable, unsynchronized, fastest for loops (Java 5+)",
+        "StringBuffer: mutable, synchronized methods (legacy thread-safe)",
+        "Java 9+: `+` concatenation uses invokedynamic StringConcatFactory (not StringBuilder)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Mutable Buffers Prevent Quadratic Copying",
+          "markdown": "Concatenating `n` strings with `+=` inside a loop allocates `O(n)` intermediate `String`s and copies `O(n^2)` characters. `StringBuilder` pre-allocates and doubles capacity when full, yielding `O(n)` total work."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Buffer Growth vs StringConcatFactory",
+          "markdown": "Contrast loop concatenation vs one-line concatenation:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "String (Immutable)", "detail": "Concatenation allocates a fresh String each time; safe across threads." },
+            { "stepNumber": 2, "stepId": "s2", "title": "StringBuilder (Mutable, Fast)", "detail": "Appends directly into an internal resizable byte[] without locking." },
+            { "stepNumber": 3, "stepId": "s3", "title": "StringBuffer (Synchronized)", "detail": "Wraps every append() in synchronized(this), hurting single-thread throughput." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare mutability, synchronization, and runtime performance across the three classes.",
+          "diagramIds": ["string-builders-compare"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Using `StringBuilder` with initial capacity in a loop:"
+        },
+        {
+          "key": "comparison",
+          "title": "String vs StringBuilder vs StringBuffer",
+          "markdown": "Side-by-side reference:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Java 9+ StringConcatFactory & Thread-Safe Alternatives",
+          "markdown": "Since Java 9 (JEP 280), `a + b + c` compiles to a single `invokedynamic` bootstrap call (`StringConcatFactory.makeConcatWithConstants`), computing total byte length up front without intermediate `StringBuilder` allocations."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Don't blindly repeat 'the compiler turns `a + b` into `StringBuilder`'. That was true in Java 8, but since Java 9 it uses `StringConcatFactory` (`invokedynamic`)—and inside a `for` loop, `+=` STILL allocates a new object per iteration!"
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Concatenation and storage improvements:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**String = Stone (immutable); StringBuilder = Whiteboard (fast local edits); StringBuffer = Whiteboard with a lock on the marker.**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JEP 280 & JDK 21 Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "stringbuilder-loop-demo",
+        "title": "StringBuilder Pre-Sized Loop (Java 21)",
+        "language": "java",
+        "filename": "StringBuilderDemo.java",
+        "runnableStandalone": true,
+        "code": "public class StringBuilderDemo {\n    public static void main(String[] args) {\n        var sb = new StringBuilder(32);\n        for (int i = 1; i <= 4; i++) {\n            if (i > 1) sb.append(\",\");\n            sb.append(i);\n        }\n        System.out.println(sb.toString());\n    }\n}",
+        "expectedOutput": "1,2,3,4"
+      }
+    ],
+    "compareTable": {
+      "title": "String vs StringBuilder vs StringBuffer",
+      "columns": ["Dimension", "String", "StringBuilder", "StringBuffer"],
+      "rows": [
+        ["Mutability", "Immutable", "Mutable", "Mutable"],
+        ["Thread Safety", "Thread-safe (immutable)", "Not thread-safe", "Thread-safe (synchronized methods)"],
+        ["Performance (Loop)", "Slowest (allocates O(n) objects)", "Fastest (no lock overhead)", "Slower than StringBuilder (locking)"],
+        ["Memory Area", "Heap + String Pool", "Heap only", "Heap only"],
+        ["Introduced In", "Java 1.0", "Java 5", "Java 1.0"],
+        ["When to Use", "Constants, keys, DTO fields", "Building text in methods/loops", "Legacy shared mutable buffer"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Assuming StringBuffer makes multi-step operations atomic",
+        "explanation": "Even though individual `append()` calls on StringBuffer are synchronized, a check-then-append sequence across two calls still races without external locking."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 9 (JEP 280)", "note": "Replaced StringBuilder bytecode generation for `+` expressions with invokedynamic StringConcatFactory." }
+    ],
+    "followUps": [
+      { "question": "Does `StringBuilder` override `equals()` and `hashCode()`?", "answer": "No! Like `StringBuffer`, it inherits reference equality from `Object`, so convert to `String` via `toString()` before comparing." },
+      { "question": "What is the default capacity of `new StringBuilder()`?", "answer": "16 characters (or `str.length() + 16` when constructed from an initial String), growing by `(oldCapacity * 2) + 2` when exceeded." },
+      { "question": "Does Java still optimize `a + b + c` in a single line?", "answer": "Yes—in Java 9+, `StringConcatFactory` optimizes single-expression concatenation better than manual `StringBuilder`, so only use `StringBuilder` when building strings across loops or conditionals." }
+    ],
+    "references": [
+      { "title": "JEP 280: Indify String Concatenation", "url": "https://openjdk.org/jeps/280" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "string-builders-compare",
+        "kind": "compare",
+        "title": "String vs StringBuilder vs StringBuffer",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_str", "label": "String", "tone": "compute" },
+          { "id": "g_sb", "label": "StringBuilder", "tone": "success" },
+          { "id": "g_sbuf", "label": "StringBuffer", "tone": "warning" }
+        ],
+        "nodes": [
+          { "id": "s_mut", "label": "Immutable byte[]", "sublabel": "new obj on change", "shape": "rounded", "tone": "compute", "group": "g_str" },
+          { "id": "s_ts", "label": "Inherent Thread-Safe", "sublabel": "String Pool eligible", "shape": "rounded", "tone": "compute", "group": "g_str" },
+          { "id": "b_mut", "label": "Mutable byte[]", "sublabel": "in-place append()", "shape": "rounded", "tone": "success", "group": "g_sb" },
+          { "id": "b_ts", "label": "No Synchronization", "sublabel": "fastest in loops", "shape": "rounded", "tone": "success", "group": "g_sb" },
+          { "id": "u_mut", "label": "Mutable byte[]", "sublabel": "in-place append()", "shape": "rounded", "tone": "warning", "group": "g_sbuf" },
+          { "id": "u_ts", "label": "synchronized Methods", "sublabel": "legacy lock overhead", "shape": "rounded", "tone": "warning", "group": "g_sbuf" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "s_mut", "to": "s_ts" },
+          { "id": "e2", "from": "b_mut", "to": "b_ts" },
+          { "id": "e3", "from": "u_mut", "to": "u_ts" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Mutability model", "narration": "String is immutable, whereas StringBuilder and StringBuffer mutate an internal resizable byte[].", "highlight": ["s_mut", "b_mut", "u_mut"] },
+          { "id": "s2", "title": "Thread safety & speed", "narration": "String is inherently thread-safe, StringBuilder skips locks for max speed, and StringBuffer synchronizes every method.", "highlight": ["s_ts", "b_ts", "u_ts", "e1", "e2", "e3"] },
+          { "id": "s3", "title": "Default recommendation", "narration": "Use String for values/keys, StringBuilder in loops/builders, and avoid legacy StringBuffer.", "highlight": ["s_ts", "b_ts", "u_ts"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-014",
+    "topicId": "CJ",
+    "slug": "vs-equals-and-the-equals-hashcode-contract",
+    "originalText": "`==` vs `equals()`, and the equals/hashCode contract.",
+    "question": "What is the difference between `==` and `equals()`, and what is the `equals()` / `hashCode()` contract?",
+    "correctionNote": null,
+    "aliases": ["== vs equals java", "equals and hashcode contract", "hashmap equals without hashcode"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "`==` compares primitive values or object references (memory addresses), while `equals()` checks logical equality; any two objects where `a.equals(b)` is true MUST return the same `hashCode()`.",
+      "answer": "In Java, `==` compares raw values for primitives and **reference identity** (whether two variables point to the exact same object in heap memory) for objects. `equals()`—inherited from `Object` where it defaults to `==`—is overridden by classes like `String`, `Integer`, and domain entities to compare **logical value equality**. Whenever you override `equals()`, you must also override `hashCode()` to preserve their contract: if `a.equals(b)` is true, `a.hashCode() == b.hashCode()` **must** be true (though two unequal objects may collide with the same hash code). If you override `equals()` without `hashCode()`, `HashMap` and `HashSet` route two logically equal objects into different buckets—so `map.get(new Key(1))` returns `null` even though an equal key is inside. Java `record`s automatically generate canonical `equals()`, `hashCode()`, and `toString()`.",
+      "keyPoints": [
+        "`==` checks primitive value or reference identity (same object)",
+        "`equals()` checks logical equality (defaults to `==` on Object)",
+        "Contract: a.equals(b) => a.hashCode() == b.hashCode() (converse not required)",
+        "equals() must be reflexive, symmetric, transitive, consistent, and false for null",
+        "Breaking contract breaks HashMap / HashSet bucket lookup; records auto-generate both"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Hash-Based Collections Depend on the Contract",
+          "markdown": "`HashMap` and `HashSet` use `hashCode()` first to pick a bucket, and only call `equals()` on keys inside that bucket. If equal keys return different hash codes, `get()` looks in the wrong bucket and never calls `equals()`."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How HashMap Uses hashCode() Before equals()",
+          "markdown": "Follow a lookup `map.get(lookupKey)` step by step:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Compute hashCode()", "detail": "HashMap spreads lookupKey.hashCode() to locate bucket index (n - 1) & hash." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Check bucket nodes", "detail": "If the bucket is empty, returns null immediately without calling equals()." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Compare hash then equals()", "detail": "For each entry in the bucket, checks e.hash == hash && (e.key == key || key.equals(e.key))." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Contract violation failure", "detail": "If equals() was overridden without hashCode(), Step 1 lands in the wrong bucket and misses!" }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Trace how `hashCode()` routes the lookup to a bucket before `equals()` confirms the match.",
+          "diagramIds": ["equals-hashcode-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Comparing `==` vs `equals()` and using Java `record` for automatic contract compliance:"
+        },
+        {
+          "key": "realWorld",
+          "title": "JPA / Hibernate Entity Equality Trap",
+          "markdown": "Avoid generating `equals`/`hashCode` on JPA entities using auto-generated `@Id` alone if you put transient (`id == null`) entities into a `Set` and then persist them (their `hashCode` changes!). Either use a natural business key or constant class-level `hashCode()` with `id != null && id.equals(other.id)`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Using `instanceof` vs `getClass()` in `equals()` affects inheritance symmetry; and mutable fields in `equals()`/`hashCode()` break `HashMap` keys."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Helpers added across Java versions:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Classic interview follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**`hashCode()` picks the street; `equals()` knocks on the exact house door.** Same house means same street—different houses can share a street."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Object Javadoc:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "equals-hashcode-demo",
+        "title": "== vs equals() and Record Contract (Java 21)",
+        "language": "java",
+        "filename": "EqualsHashCodeDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.HashMap;\n\npublic class EqualsHashCodeDemo {\n    record UserKey(String email) {}\n\n    public static void main(String[] args) {\n        var k1 = new UserKey(\"ada@dev.io\");\n        var k2 = new UserKey(\"ada@dev.io\");\n        System.out.println(\"k1 == k2: \" + (k1 == k2));\n        System.out.println(\"k1.equals(k2): \" + k1.equals(k2));\n\n        var roles = new HashMap<UserKey, String>();\n        roles.put(k1, \"ADMIN\");\n        System.out.println(\"Lookup with k2: \" + roles.get(k2));\n    }\n}",
+        "expectedOutput": "k1 == k2: false\nk1.equals(k2): true\nLookup with k2: ADMIN"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Using a random or always-constant hashCode()",
+        "explanation": "Returning a random number breaks lookups completely; returning a constant (e.g., `return 42;`) is technically legal by contract but collapses every HashMap entry into one bucket, degrading O(1) to O(n) or O(log n)."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7", "note": "Added Objects.equals(a, b) and Objects.hash(...) null-safe utilities." },
+      { "ecosystem": "Java 16+", "note": "Java records auto-generate value-based equals(), hashCode(), and toString()." }
+    ],
+    "followUps": [
+      { "question": "If `a.hashCode() == b.hashCode()`, must `a.equals(b)` be true?", "answer": "No—hash collisions are normal because int only has 2^32 values. Equal hash codes only send two objects to the same bucket, where equals() resolves whether they are truly equal." },
+      { "question": "What happens if you only override `hashCode()` and not `equals()`?", "answer": "Keys land in the same bucket, but Object.equals() falls back to `==`, so two distinct instances with equal values still won't match." },
+      { "question": "Why should mutable fields be excluded from hashCode()?", "answer": "Mutating a field after putting the key into a HashMap changes its hashCode(), leaving the entry stranded in the old bucket where future get() calls won't find it." }
+    ],
+    "references": [
+      { "title": "Java SE 21 Object.equals & hashCode Contract", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html#equals(java.lang.Object)" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "equals-hashcode-flow",
+        "kind": "flow",
+        "title": "HashMap Lookup: hashCode() -> equals()",
+        "direction": "LR",
+        "nodes": [
+          { "id": "key", "label": "map.get(k2)", "sublabel": "new UserKey(\"ada\")", "shape": "rounded", "tone": "compute" },
+          { "id": "hc", "label": "k2.hashCode()", "sublabel": "selects bucket index", "shape": "diamond", "tone": "memory" },
+          { "id": "miss", "label": "Wrong Bucket -> null", "sublabel": "if hashCode not overridden", "shape": "rounded", "tone": "danger" },
+          { "id": "eq", "label": "k2.equals(k1)", "sublabel": "compares logical fields", "shape": "rounded", "tone": "warning" },
+          { "id": "hit", "label": "Entry Found", "sublabel": "returns \"ADMIN\"", "shape": "end", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "key", "to": "hc" },
+          { "id": "e2", "from": "hc", "to": "miss", "label": "contract broken", "style": "dashed" },
+          { "id": "e3", "from": "hc", "to": "eq", "label": "same bucket" },
+          { "id": "e4", "from": "eq", "to": "hit", "label": "true" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Hash lookup", "narration": "HashMap calls k2.hashCode() to compute the bucket index.", "highlight": ["key", "hc", "e1"] },
+          { "id": "s2", "title": "Broken contract misses", "narration": "If hashCode() wasn't overridden to match equals(), k2 lands in the wrong bucket and returns null.", "highlight": ["hc", "miss", "e2"] },
+          { "id": "s3", "title": "Bucket match & equals()", "narration": "With matching hash codes, HashMap walks the bucket and calls k2.equals(k1).", "highlight": ["hc", "eq", "e3"] },
+          { "id": "s4", "title": "Return mapped value", "narration": "k2.equals(k1) returns true, retrieving the stored value.", "highlight": ["eq", "hit", "e4"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-015",
+    "topicId": "CJ",
+    "slug": "is-java-pass-by-value-or-pass-by-reference",
+    "originalText": "Is Java pass-by-value or pass-by-reference?",
+    "question": "Is Java pass-by-value or pass-by-reference? Explain with primitives and object references.",
+    "correctionNote": null,
+    "aliases": ["java pass by value", "pass by value vs pass by reference java"],
+    "level": "J",
+    "frequency": "medium",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Java is strictly pass-by-value: primitives copy values and objects copy reference pointers—so mutating fields affects the caller, while reassigning the parameter never does.",
+      "answer": "Java is **always 100% pass-by-value**, with zero exceptions. When you pass a primitive (`int x`), the method receives a copy of `x`'s numeric value, so reassigning the parameter leaves the caller's variable untouched. When you pass an object (`User u`), Java copies **the value of the object reference** (the pointer), not the object itself and not the caller's variable slot. Inside the method, both the caller's variable and the parameter copy point to the same Heap object—so calling `u.setName(\"Ada\")` mutates that shared object and is visible to the caller. However, reassigning `u = new User(\"Bob\")` only overwrites the local parameter copy; the classic `swap(a, b)` method cannot swap two caller references in Java.",
+      "keyPoints": [
+        "Java is strictly pass-by-value for both primitives and object references",
+        "Object parameters receive a copy of the reference (pointer), not pass-by-reference",
+        "Mutating fields via the copied reference is visible to the caller",
+        "Reassigning the parameter (`param = new ...`) never affects the caller's variable",
+        "Classic swap(a, b) method fails in Java because caller references aren't aliases"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why People Confuse Pass-by-Reference-Value with Pass-by-Reference",
+          "markdown": "Because mutating `list.add(\"x\")` inside a helper method affects the caller's list, beginners assume objects are passed by reference. In true pass-by-reference (like C++ `int&` or C# `ref`), reassigning the parameter itself (`p = new ...`) replaces the caller's variable—which Java never allows."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Stack Frame Copy Mechanics",
+          "markdown": "Trace caller stack frame vs callee stack frame during `resetAndMutate(box)`:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Copy reference onto callee stack", "detail": "Caller passes box (addr 0x1A); JVM copies addr 0x1A into parameter param." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Mutate shared Heap object", "detail": "param.value = 99 follows 0x1A on the Heap, so caller sees 99." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Reassign local parameter", "detail": "param = new Box(0) updates param to 0x2B; caller's box still holds 0x1A!" }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Inspect how stack frames hold separate copies of the reference pointing to Heap objects.",
+          "diagramIds": ["pass-by-value-mem"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Proving why `swap()` leaves caller variables unchanged while field mutation is visible:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Defending Against Accidental Mutation",
+          "markdown": "Since passing a mutable `List` or `Date` copies the reference, callers and callees share the same Heap object. Pass unmodifiable views (`List.copyOf(...)`) or immutable `record`s across API boundaries."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Remember that even `String` or `Integer` wrappers are passed by reference-value, and `s = s + \"!\"` only reassigns the local parameter—it never changes the caller's `String`."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Language consistency:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Photocopying a house key:** you give a friend a copy of the key (reference value). They can rearrange your furniture (mutate fields), but if they throw away their key or cut a new one (reassign param), your key still opens your house."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS §8.4.1:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "pass-by-value-demo",
+        "title": "Mutate vs Reassign Reference Parameter (Java 21)",
+        "language": "java",
+        "filename": "PassByValueDemo.java",
+        "runnableStandalone": true,
+        "code": "public class PassByValueDemo {\n    static class Box { int value; Box(int v) { this.value = v; } }\n\n    static void mutateAndReassign(Box param) {\n        param.value = 99;        // visible to caller\n        param = new Box(0);      // only updates local copy\n    }\n\n    public static void main(String[] args) {\n        Box callerBox = new Box(10);\n        mutateAndReassign(callerBox);\n        System.out.println(\"callerBox.value = \" + callerBox.value);\n    }\n}",
+        "expectedOutput": "callerBox.value = 99"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Saying 'primitives are pass-by-value, objects are pass-by-reference'",
+        "explanation": "Interviewers explicitly reject this phrasing. Objects themselves aren't passed—copies of their references are passed by value."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 1.0–21", "note": "JLS §8.4.1 specifies pass-by-value for every formal parameter type." }
+    ],
+    "followUps": [
+      { "question": "How can a Java method effectively return multiple updated values?", "answer": "Return a Java `record` (best), return a wrapper DTO, or mutate a passed container (such as filling a provided List)." },
+      { "question": "What happens if you pass an array `int[] arr` and do `arr = new int[5]` inside the method?", "answer": "Mutating `arr[0] = 42` affects the caller's array, while reassigning `arr = new int[5]` only changes the local parameter." },
+      { "question": "What does `final` on a method parameter (`void f(final Box b)`) enforce?", "answer": "It prevents reassigning `b` inside `f`, though `b.value = 99` is still allowed unless `Box` itself is immutable." }
+    ],
+    "references": [
+      { "title": "JLS §8.4.1: Formal Parameters", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html#jls-8.4.1" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "pass-by-value-mem",
+        "kind": "memory",
+        "title": "Pass-by-Value Reference Copying",
+        "direction": "LR",
+        "groups": [
+          { "id": "stack", "label": "Stack Frames", "tone": "compute" },
+          { "id": "heap", "label": "Heap Objects", "tone": "memory" }
+        ],
+        "nodes": [
+          { "id": "cvar", "label": "main: callerBox", "sublabel": "ref = 0x1A", "shape": "rounded", "tone": "compute", "group": "stack" },
+          { "id": "pvar", "label": "method: param", "sublabel": "copied 0x1A -> 0x2B", "shape": "rounded", "tone": "warning", "group": "stack" },
+          { "id": "h1", "label": "Box(99) @ 0x1A", "sublabel": "mutated via param.value=99", "shape": "stack", "tone": "success", "group": "heap" },
+          { "id": "h2", "label": "Box(0) @ 0x2B", "sublabel": "param = new Box(0)", "shape": "stack", "tone": "danger", "group": "heap" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "cvar", "to": "h1", "kind": "reference" },
+          { "id": "e2", "from": "pvar", "to": "h1", "label": "step 1-2", "kind": "reference" },
+          { "id": "e3", "from": "pvar", "to": "h2", "label": "step 3 reassign", "style": "dashed" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Copy reference value", "narration": "Calling mutateAndReassign copies 0x1A into param on the callee stack frame.", "highlight": ["cvar", "pvar", "e1", "e2"] },
+          { "id": "s2", "title": "Mutate shared Heap object", "narration": "param.value = 99 mutates Box @ 0x1A, which callerBox still points to.", "highlight": ["pvar", "h1", "e2"] },
+          { "id": "s3", "title": "Reassign only local copy", "narration": "param = new Box(0) points param to 0x2B, leaving callerBox pointing to Box(99) @ 0x1A.", "highlight": ["cvar", "pvar", "h2", "e1", "e3"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CJ-024",
+    "topicId": "CJ",
+    "slug": "how-do-you-design-an-immutable-class-in-java",
+    "originalText": "How do you design an immutable class in Java?",
+    "question": "How do you design a truly immutable class in Java, and when are `record`s not enough?",
+    "correctionNote": null,
+    "aliases": ["design immutable class java", "defensive copy immutable java", "record shallowly immutable"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Make the class final, make all fields private final without setters, and defensively copy mutable inputs and outputs (records are shallowly immutable without defensive copies).",
+      "answer": "To design a truly immutable class in Java, follow five rules: (1) declare the class `final` (or keep constructors private with static factories) so subclasses cannot override methods to break immutability; (2) make every field `private final`; (3) provide **no setter or mutator methods**; (4) **defensively copy mutable inputs** in the constructor (`List.copyOf(items)` or `new Date(d.getTime())`) so the caller cannot mutate the internal state afterward; and (5) **defensively copy or wrap mutable fields on return** in getters (returning `List.copyOf` or a copy instead of exposing a raw `List` or `Date`). Java 16+ `record`s handle the boilerplate (`final` class, `private final` fields, `equals`/`hashCode`/`toString`), but they are only **shallowly immutable**—if a record holds a `List` or `Date`, you still need a compact constructor with `List.copyOf(...)` for deep immutability.",
+      "keyPoints": [
+        "Declare class final (prevents subclass tampering)",
+        "Make all fields private final with zero setters",
+        "Defensively copy mutable constructor inputs (e.g. List.copyOf)",
+        "Never expose mutable internal references in getters",
+        "Java records are shallowly immutable—add compact constructor defensive copies"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Shallow Immutability Fails Without Defensive Copies",
+          "markdown": "Even if a `final` class has `private final List<String> tags`, if the constructor stores the caller's `ArrayList` directly or `getTags()` returns it directly, calling `callerList.add(\"hack\")` mutates the supposedly immutable object."
+        },
+        {
+          "key": "howItWorks",
+          "title": "The Five-Rule Immutability Checklist",
+          "markdown": "Verify each boundary where state enters or leaves the object:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Lock hierarchy (final)", "detail": "Prevent subclassing so methods can't be overridden to leak or alter behavior." },
+            { "stepNumber": 2, "stepId": "s2", "title": "private final fields", "detail": "JMM guarantees safe publication of final fields after construction completes." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Defensive copy on input", "detail": "In constructor / compact constructor, copy mutable arguments (List.copyOf, Arrays.copyOf)." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Safe read-only getters", "detail": "Return immutable views or fresh copies; never return raw mutable arrays/dates." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Inspect the class design showing defensive copying at construction and unmodifiable getters.",
+          "diagramIds": ["immutable-class-design"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Using a Java 21 `record` with a compact constructor for deep defensive immutability:"
+        },
+        {
+          "key": "realWorld",
+          "title": "JMM Safe Publication & Java Time API",
+          "markdown": "Classes in `java.time` (`Instant`, `LocalDate`, `Duration`) follow this pattern strictly, and the Java Memory Model guarantees that `final` fields initialized in a constructor are visible to other threads without `volatile` or `synchronized`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "`Collections.unmodifiableList(list)` only wraps the caller's list—if the caller still holds `list`, mutating it mutates your wrapper! Use `List.copyOf(list)` (Java 10+) which creates an independent unmodifiable copy."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Modern Java immutability features:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Final class + Final fields + No setters + Copy in + Copy out.**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Effective Java Item 17 & JLS §17.5:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "immutable-record-demo",
+        "title": "Deeply Immutable Java 21 Record with Compact Constructor",
+        "language": "java",
+        "filename": "ImmutableOrderDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class ImmutableOrderDemo {\n    public record OrderSnapshot(String id, List<String> items) {\n        public OrderSnapshot {\n            items = List.copyOf(items); // defensive unmodifiable copy\n        }\n    }\n\n    public static void main(String[] args) {\n        var mutable = new ArrayList<>(List.of(\"Book\", \"Pen\"));\n        var snap = new OrderSnapshot(\"ORD-1\", mutable);\n        mutable.add(\"Tampered\");\n        System.out.println(\"Snapshot items: \" + snap.items());\n    }\n}",
+        "expectedOutput": "Snapshot items: [Book, Pen]"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Confusing Collections.unmodifiableList() with List.copyOf()",
+        "explanation": "Collections.unmodifiableList(src) reflects mutations made to `src`, whereas List.copyOf(src) snapshots an unmodifiable copy (and rejects nulls)."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 10+", "note": "List.copyOf(), Set.copyOf(), and Map.copyOf() make defensive immutable copies in one call." },
+      { "ecosystem": "Java 16+", "note": "Records provide shallow immutability out of the box; compact constructors add validation & defensive copies." }
+    ],
+    "followUps": [
+      { "question": "How does the Java Memory Model treat `final` fields in an immutable class?", "answer": "JLS §17.5 guarantees freeze semantics: once the constructor finishes normally, all threads see the initialized values of `final` fields (and objects reachable through them if not leaked via `this` during construction)." },
+      { "question": "Can you make a class immutable without declaring the class `final`?", "answer": "Yes—make all constructors `private` or package-private and expose static factory methods (like `BigInteger` or `LocalDate` patterns), preventing external subclassing." },
+      { "question": "Why shouldn't a constructor escape `this` before finishing?", "answer": "Publishing `this` (for example registering a listener inside the constructor) lets another thread observe partially initialized `final` fields before the constructor freezes them." }
+    ],
+    "references": [
+      { "title": "JLS §17.5: final Field Semantics", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.5" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "immutable-class-design",
+        "kind": "class",
+        "title": "Truly Immutable Class / Record Design",
+        "direction": "LR",
+        "nodes": [
+          { "id": "caller", "label": "Caller", "shape": "class", "tone": "warning", "classBody": { "fields": ["mutableList: ArrayList"] } },
+          { "id": "snap", "label": "OrderSnapshot", "shape": "class", "tone": "success", "classBody": { "stereotype": "«final / record»", "fields": ["- final id: String", "- final items: List"], "methods": ["+ OrderSnapshot(defensive copy)", "+ items(): unmodifiable"] } },
+          { "id": "reader", "label": "ConcurrentReader", "shape": "class", "tone": "compute", "classBody": { "methods": ["+ read(snap): safe"] } }
+        ],
+        "edges": [
+          { "id": "e1", "from": "caller", "to": "snap", "kind": "reference", "label": "List.copyOf() in ctor" },
+          { "id": "e2", "from": "reader", "to": "snap", "kind": "reference", "label": "unmodifiable view" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Caller holds mutable input", "narration": "Caller passes a mutable ArrayList to the OrderSnapshot constructor.", "highlight": ["caller"] },
+          { "id": "s2", "title": "Defensive copy on entry", "narration": "Compact constructor calls List.copyOf(items), severing the reference to caller's ArrayList.", "highlight": ["caller", "snap", "e1"] },
+          { "id": "s3", "title": "Frozen final fields", "narration": "OrderSnapshot is final with private final fields and unmodifiable getters—safe for any ConcurrentReader.", "highlight": ["snap", "reader", "e2"] }
+        ]
+      }
+    ]
   }
 ]

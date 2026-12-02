@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { MockClient } from '@/components/runtime/mock-client';
 import { getFlashcardQuestions } from '@/lib/db/queries';
-import { isFeatureMockEnabled } from '@/lib/runtime/guards';
+import { hasRuntimeLlmKey, isFeatureMockEnabled } from '@/lib/runtime/guards';
 
 export const metadata = {
   title: 'Mock Interview',
@@ -9,7 +9,13 @@ export const metadata = {
 
 async function MockContent() {
   const items = await getFlashcardQuestions();
-  return <MockClient enabled={isFeatureMockEnabled()} items={items} />;
+  return (
+    <MockClient
+      enabled={isFeatureMockEnabled()}
+      items={items}
+      hasLlmKey={hasRuntimeLlmKey()}
+    />
+  );
 }
 
 export default function MockPage() {

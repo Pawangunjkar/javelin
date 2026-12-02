@@ -1,13 +1,18 @@
 import { Suspense } from 'react';
 import { AskClient } from '@/components/runtime/ask-client';
-import { isFeatureAskEnabled } from '@/lib/runtime/guards';
+import { hasRuntimeLlmKey, isFeatureAskEnabled } from '@/lib/runtime/guards';
 
 export const metadata = {
   title: 'Ask Javelin',
 };
 
 function AskContent() {
-  return <AskClient enabled={isFeatureAskEnabled()} />;
+  return (
+    <AskClient
+      enabled={isFeatureAskEnabled()}
+      hasLlmKey={hasRuntimeLlmKey()}
+    />
+  );
 }
 
 export default function AskPage() {

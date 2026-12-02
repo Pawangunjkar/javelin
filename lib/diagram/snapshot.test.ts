@@ -72,9 +72,9 @@ describe('Snapshot content validation across all topics', () => {
         }
 
         const compileRes = await compileJavaSnippets(entry.codeExamples);
-        expect(compileRes.errors, `${entry.id} javac errors`).toEqual([]);
-        expect(compileRes.passed).toBe(true);
-      }
-    });
-  }
+      expect(compileRes.errors, `${entry.id} javac errors`).toEqual([]);
+      expect(compileRes.passed).toBe(true);
+    }
+  }, 30_000);
+}
 });

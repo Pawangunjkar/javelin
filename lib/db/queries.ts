@@ -1,5 +1,10 @@
 import { cacheLife, cacheTag } from 'next/cache';
 import { asc, desc, eq, sql } from 'drizzle-orm';
+import {
+  expandQueryTerms,
+  extractQueryConcepts,
+  normalizeForSearch,
+} from '@/lib/ai/offline-search';
 import { getLocalDataset, type HydratedDiagram } from '@/lib/data/local-store';
 import { getDb } from './index';
 import { answers, diagrams, generationRuns, questions, topics } from './schema';
@@ -304,6 +309,12 @@ export async function getQuestionDetail(
   'use cache';
   cacheTag('questions', `question:${id}`);
   cacheLife('minutes');
+  return getQuestionDetailUncached(id);
+}
+
+export async function getQuestionDetailUncached(
+  id: string
+): Promise<QuestionDetail | null> {
 
   if (!hasDatabase()) {
     const local = await getLocalDataset();
@@ -460,36 +471,88 @@ export async function searchQuestions(query: string): Promise<SearchHit[]> {
   if (!hasDatabase()) {
     const local = await getLocalDataset();
     const topicMap = new Map(local.topics.map((t) => [t.id, t]));
-    const terms = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+    const concepts = extractQueryConcepts(trimmed);
+    const { expanded } = expandQueryTerms(trimmed);
+    const fallbackTerms =
+      concepts.length > 0
+        ? concepts
+        : normalizeForSearch(trimmed)
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((t) => ({ raw: t, stem: t }));
 
     const hits: SearchHit[] = [];
     for (const q of local.questions) {
       const ans = local.answers.get(q.id);
-      const haystack = [
-        q.id,
-        q.question,
-        q.originalText,
-        ...q.aliases,
+      const t = topicMap.get(q.topicId)!;
+      const qLower = normalizeForSearch(q.question);
+      const origLower = normalizeForSearch(q.originalText);
+      const aliasText = q.aliases.map(normalizeForSearch).join(' ');
+      const keyPointsText = (ans?.shortAnswer.keyPoints ?? [])
+        .map(normalizeForSearch)
+        .join(' ');
+      const deepText = (ans?.deepAnswer.sections ?? [])
+        .map((s) =>
+          [
+            s.title,
+            s.markdown,
+            ...(s.steps ?? []).map((st) => `${st.title} ${st.detail}`),
+          ].join(' ')
+        )
+        .join(' ');
+      const extraText = [
         q.mustCover ?? '',
-        ans?.shortAnswer.answer ?? '',
+        t.name,
+        t.description,
         ans?.shortAnswer.oneLiner ?? '',
-        ...(ans?.shortAnswer.keyPoints ?? []),
+        ans?.shortAnswer.answer ?? '',
+        deepText,
+        ...(ans?.pitfalls ?? []).map((p) => `${p.title} ${p.explanation}`),
+        ...(ans?.followUps ?? []).map((f) => `${f.question} ${f.answer}`),
+        ...(ans?.codeExamples ?? []).map((c) => `${c.title} ${c.code}`),
       ]
         .join(' ')
         .toLowerCase();
 
       let score = 0;
-      for (const term of terms) {
-        if (q.id.toLowerCase() === term) score += 10;
-        if (q.question.toLowerCase().includes(term)) score += 5;
-        if (q.aliases.some((a) => a.toLowerCase().includes(term))) score += 4;
-        if (ans?.shortAnswer.keyPoints.some((kp) => kp.toLowerCase().includes(term)))
-          score += 3;
-        if (haystack.includes(term)) score += 1;
+      let matchedConcepts = 0;
+      const fullQuery = normalizeForSearch(trimmed);
+      if (fullQuery.length >= 4 && qLower.includes(fullQuery)) score += 10;
+      if (fullQuery.length >= 4 && aliasText.includes(fullQuery)) score += 8;
+
+      for (const { raw, stem } of fallbackTerms) {
+        const matches = (hay: string) =>
+          hay.includes(raw) || (stem !== raw && hay.includes(stem));
+
+        let bestTermScore = 0;
+        if (q.id.toLowerCase() === raw) bestTermScore = Math.max(bestTermScore, 14);
+        if (q.sourceTags.some((tag) => tag.toLowerCase() === raw))
+          bestTermScore = Math.max(bestTermScore, 10);
+        if (matches(qLower) || matches(origLower))
+          bestTermScore = Math.max(bestTermScore, 6);
+        if (matches(aliasText)) bestTermScore = Math.max(bestTermScore, 5);
+        if (matches(keyPointsText)) bestTermScore = Math.max(bestTermScore, 3.5);
+        if (matches(extraText)) bestTermScore = Math.max(bestTermScore, 1.5);
+
+        if (bestTermScore > 0) {
+          matchedConcepts++;
+          score += bestTermScore;
+        }
+      }
+
+      // Reward entries that cover a high fraction of distinct query concepts
+      if (fallbackTerms.length > 0 && matchedConcepts > 0) {
+        const coverage = matchedConcepts / fallbackTerms.length;
+        score += coverage * 8;
+      }
+
+      for (const syn of expanded) {
+        if (qLower.includes(syn) || aliasText.includes(syn)) score += 1.5;
+        else if (keyPointsText.includes(syn) || extraText.includes(syn)) score += 0.4;
       }
 
       if (score > 0) {
-        const t = topicMap.get(q.topicId)!;
+        if (ans) score += 0.5;
         hits.push({
           id: q.id,
           slug: q.slug,
@@ -502,7 +565,7 @@ export async function searchQuestions(query: string): Promise<SearchHit[]> {
           fromRealInterview: q.fromRealInterview,
           status: q.status,
           oneLiner: ans?.shortAnswer.oneLiner ?? null,
-          rank: score,
+          rank: Math.round(score * 10) / 10,
         });
       }
     }

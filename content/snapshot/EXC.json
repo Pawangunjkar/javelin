@@ -159,5 +159,741 @@
         ]
       }
     ]
+  },
+  {
+    "id": "EXC-002",
+    "topicId": "EXC",
+    "slug": "throw-vs-throws-and-how-try-catch-finally-works-when-does-finally-not-run",
+    "originalText": "`throw` vs `throws`, and how try / catch / finally works. When does finally *not* run?",
+    "question": "`throw` vs `throws`, and how try / catch / finally works. When does finally *not* run?",
+    "correctionNote": null,
+    "aliases": ["throw vs throws", "when does finally not run", "return in finally block"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U31"],
+    "shortAnswer": {
+      "oneLiner": "`throw` explicitly throws an exception instance inside a method, `throws` declares checked exceptions in a signature, and `finally` runs after try/catch unless the JVM exits, crashes, or hangs.",
+      "answer": "In Java, `throw` is an executable statement inside a method body that throws a single exception object, whereas `throws` belongs in the method signature to warn callers about checked exceptions the method may propagate. A `try` block guards risky code, `catch` handles matching exception types (ordered most-specific to most-general), and `finally` executes cleanup logic regardless of whether an exception occurred or a `return` was hit. `finally` only fails to run if `System.exit()` or `Runtime.halt()` terminates the JVM, a fatal JVM crash/kill occurs, an infinite loop or deadlock blocks the `try`/`catch`, or the thread is a daemon thread whose non-daemon siblings all exit first. Never put a `return` inside `finally`, because it silently swallows any exception or return value from `try`/`catch`.",
+      "keyPoints": [
+        "`throw` creates/throws an instance; `throws` declares checked propagation",
+        "`finally` runs even after a `return` in `try` or `catch`",
+        "`finally` skipped on System.exit(), Runtime.halt(), JVM crash, or infinite loop",
+        "Returning from `finally` silently suppresses exceptions (anti-pattern)",
+        "Catch blocks must be ordered from most specific to most general"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Control Flow Guarantees Cleanup via finally",
+          "markdown": "Resources like locks, database connections, and temporary files must be released whether a method succeeds normally or aborts mid-way. Before `try-with-resources`, `finally` was the primary guarantee that cleanup code ran on all normal and exceptional exit paths."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How Bytecode Executes try / catch / finally",
+          "markdown": "Trace how the JVM jumps through the exception table and `finally` handler:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Execute try block", "detail": "Normal execution runs until completion, a return statement, or an explicit `throw`." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Exception table lookup", "detail": "If thrown, the JVM scans catch clauses top-to-bottom and runs the first matching handler." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Run finally block", "detail": "Before returning or propagating an uncaught exception, the JVM executes `finally` (unless halted/looping)." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Resume exit or crash skip", "detail": "If `finally` completes normally, the pending return or exception resumes; `System.exit()` skips `finally`." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Follow the control-flow decision paths through `try`, `catch`, `finally`, and the JVM exit bypass.",
+          "diagramIds": ["try-catch-finally-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Notice how `finally` executes even when `try` hits `return`, and how `throw` vs `throws` differ:"
+        },
+        {
+          "key": "comparison",
+          "title": "throw vs throws",
+          "markdown": "Clear comparison for rapid interview recall:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Real-World Cleanup & Production Traps",
+          "markdown": "In modern Java, prefer `try-with-resources` for `AutoCloseable` resources and reserve `finally` for non-`AutoCloseable` invariants such as `ReentrantLock.unlock()` or restoring a `ThreadLocal`/MDC context."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "A `return` or `throw` inside `finally` overwrites the original exception or return value from `try`."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "How Java improved cleanup ergonomics:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Interviewers love testing tricky return-value puzzles:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**`throw` pulls the trigger; `throws` prints the warning label.** And `finally` always cleans up unless you pull the power plug (`System.exit`)."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS §14.20:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "throw-throws-finally-demo",
+        "title": "throw, throws, and finally Execution Order (Java 21)",
+        "language": "java",
+        "filename": "ThrowFinallyDemo.java",
+        "runnableStandalone": true,
+        "code": "public class ThrowFinallyDemo {\n    static String parsePositive(int n) throws IllegalArgumentException {\n        try {\n            if (n <= 0) {\n                throw new IllegalArgumentException(\"Must be > 0\");\n            }\n            return \"ok:\" + n;\n        } catch (IllegalArgumentException e) {\n            return \"caught:\" + e.getMessage();\n        } finally {\n            System.out.println(\"finally ran for n=\" + n);\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(parsePositive(5));\n        System.out.println(parsePositive(-1));\n    }\n}",
+        "expectedOutput": "finally ran for n=5\nok:5\nfinally ran for n=-1\ncaught:Must be > 0"
+      }
+    ],
+    "compareTable": {
+      "title": "throw vs throws",
+      "columns": ["Dimension", "throw", "throws"],
+      "rows": [
+        ["Purpose", "Explicitly throws an exception object", "Declares exceptions a method may propagate"],
+        ["Location", "Inside a method or block body", "In the method or constructor signature"],
+        ["Operand", "An exception instance (e.g. new IOException())", "One or more exception class names"],
+        ["Count", "Throws one exception at a time", "Can list multiple comma-separated types"],
+        ["Checked vs Unchecked", "Can throw either kind", "Required only for checked exceptions"],
+        ["Compile-Time Effect", "Transfers control to nearest matching catch", "Forces callers to catch or re-declare"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Putting return inside finally",
+        "explanation": "If try throws an exception and finally executes return, the exception is silently discarded and the method returns normally—making production bugs invisible."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7+", "note": "try-with-resources replaced most manual finally close() blocks and preserves primary exceptions via getSuppressed()." }
+    ],
+    "followUps": [
+      { "question": "If try returns x = 1 and finally sets x = 2 without returning, what does the method return?", "answer": "It returns 1! Java evaluates and saves the return expression (1) on the operand stack before running finally, so mutating a local primitive in finally does not change the returned value." },
+      { "question": "Can a finally block exist without a catch block?", "answer": "Yes, try { ... } finally { ... } is completely valid when you want cleanup without catching the exception." },
+      { "question": "Does finally run if a daemon thread is running try when main exits?", "answer": "Not guaranteed—once all non-daemon threads exit, the JVM terminates immediately without waiting for daemon threads' finally blocks." }
+    ],
+    "references": [
+      { "title": "JLS §14.20.2: Execution of try-finally", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.20.2" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "try-catch-finally-flow",
+        "kind": "flow",
+        "title": "try / catch / finally Control Flow",
+        "direction": "LR",
+        "nodes": [
+          { "id": "try", "label": "try block", "sublabel": "guarded code", "shape": "rounded", "tone": "compute" },
+          { "id": "catch", "label": "catch block", "sublabel": "if exception matches", "shape": "rounded", "tone": "warning" },
+          { "id": "fin", "label": "finally block", "sublabel": "always runs cleanup", "shape": "rounded", "tone": "success" },
+          { "id": "exit", "label": "Return / Propagate", "sublabel": "normal or uncaught", "shape": "end", "tone": "neutral" },
+          { "id": "halt", "label": "System.exit / Crash", "sublabel": "finally skipped!", "shape": "rounded", "tone": "danger" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "try", "to": "catch", "label": "throws match" },
+          { "id": "e2", "from": "try", "to": "fin", "label": "no throw / uncaught" },
+          { "id": "e3", "from": "catch", "to": "fin", "label": "after catch" },
+          { "id": "e4", "from": "fin", "to": "exit" },
+          { "id": "e5", "from": "try", "to": "halt", "label": "exit(0) / crash", "style": "dashed" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Enter try block", "narration": "Execution begins inside the try block; if System.exit() or a JVM crash occurs, finally is bypassed.", "highlight": ["try", "halt", "e5"] },
+          { "id": "s2", "title": "Match catch handler", "narration": "If an exception matches a catch clause, control jumps there; otherwise it proceeds directly to finally.", "highlight": ["try", "catch", "e1", "e2"] },
+          { "id": "s3", "title": "Execute finally", "narration": "finally executes cleanup after try or catch, even if return was encountered.", "highlight": ["catch", "fin", "e3"] },
+          { "id": "s4", "title": "Complete exit", "narration": "Once finally finishes, the saved return value or pending exception exits the method.", "highlight": ["fin", "exit", "e4"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "EXC-003",
+    "topicId": "EXC",
+    "slug": "final-vs-finally-vs-finalize",
+    "originalText": "final vs finally vs finalize.",
+    "question": "What is the difference between `final`, `finally`, and `finalize()` in Java?",
+    "correctionNote": null,
+    "aliases": ["final vs finally vs finalize", "finalize deprecated java"],
+    "level": "J",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U31"],
+    "shortAnswer": {
+      "oneLiner": "`final` is a modifier restricting reassignment/overriding/inheritance, `finally` is a try-cleanup block, and `finalize()` is a deprecated GC callback replaced by try-with-resources and Cleaner.",
+      "answer": "Although they sound alike, `final`, `finally`, and `finalize()` belong to completely different parts of Java. `final` is a keyword applied to variables (cannot be reassigned), methods (cannot be overridden), and classes (cannot be subclassed). `finally` is a control-flow block paired with `try` (and optional `catch`) that guarantees cleanup runs unless the JVM halts or hangs. `finalize()` is a `protected` method on `java.lang.Object` that the garbage collector could call once before reclaiming an object—it has been deprecated since Java 9 and deprecated for removal in Java 18 (JEP 421) because it is unpredictable, hurts GC performance, and allows object resurrection. Today, always use `try-with-resources` (`AutoCloseable`) or `java.lang.ref.Cleaner` instead.",
+      "keyPoints": [
+        "`final`: keyword on variables, methods, and classes",
+        "`finally`: try/catch cleanup block",
+        "`finalize()`: deprecated Object method (JEP 421 removal target)",
+        "Use AutoCloseable + try-with-resources or Cleaner instead of finalize()"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Interviewers Ask This Classic Trio",
+          "markdown": "Despite the shared prefix, these three constructs test completely separate Java fundamentals: immutability/inheritance (`final`), deterministic exception cleanup (`finally`), and why GC-driven finalization (`finalize()`) was an architectural mistake."
+        },
+        {
+          "key": "howItWorks",
+          "title": "How Each Construct Operates",
+          "markdown": "Compare their roles across compile time, runtime execution, and garbage collection:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "final (Compile-time contract)", "detail": "Enforces single assignment for references, prevents method overriding, and blocks class extension." },
+            { "stepNumber": 2, "stepId": "s2", "title": "finally (Deterministic exit)", "detail": "Runs deterministically as part of stack unwinding when leaving a try/catch block." },
+            { "stepNumber": 3, "stepId": "s3", "title": "finalize() (Deprecated GC hook)", "detail": "Scheduled asynchronously on a Finalizer thread before collection—unpredictable and deprecated for removal." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Compare `final`, `finally`, and `finalize()` side by side across lifecycle stage and replacement.",
+          "diagramIds": ["final-finally-finalize-compare"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Using `final` + `try-finally` + `AutoCloseable` (the modern replacement for `finalize()`):"
+        },
+        {
+          "key": "comparison",
+          "title": "final vs finally vs finalize()",
+          "markdown": "Side-by-side reference:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Modern Alternatives in JDK & Frameworks",
+          "markdown": "The JDK itself migrated internal native handles (like `FileInputStream` and `DirectByteBuffer`) away from `finalize()` to `java.lang.ref.Cleaner` + explicit `close()`."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Remember that `final` on a reference variable (`final List<String> list`) only prevents reassigning `list`; the list contents remain mutable."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Deprecation timeline of `finalize()`:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Expect follow-ups on `Cleaner` and `final` semantics:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**`final` = Lock it, `finally` = Clean it now, `finalize()` = Forget it (deprecated).**"
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JEP 421 & JLS:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "final-finally-demo",
+        "title": "final + finally + AutoCloseable Replacement (Java 21)",
+        "language": "java",
+        "filename": "FinalFinallyDemo.java",
+        "runnableStandalone": true,
+        "code": "public class FinalFinallyDemo {\n    static final class Resource implements AutoCloseable {\n        final String name;\n        Resource(String name) { this.name = name; }\n        public void close() { System.out.println(\"Closed \" + name); }\n    }\n\n    public static void main(String[] args) {\n        try (final var res = new Resource(\"conn-1\")) {\n            System.out.println(\"Using \" + res.name);\n        } finally {\n            System.out.println(\"finally completed\");\n        }\n    }\n}",
+        "expectedOutput": "Using conn-1\nClosed conn-1\nfinally completed"
+      }
+    ],
+    "compareTable": {
+      "title": "final vs finally vs finalize()",
+      "columns": ["Dimension", "final", "finally", "finalize()"],
+      "rows": [
+        ["Category", "Language keyword / modifier", "Exception-handling block", "Protected method on Object"],
+        ["Applies To", "Variables, methods, classes", "try / catch blocks", "Object instances before GC"],
+        ["Execution Timing", "Enforced at compile time / init", "Deterministic at block exit", "Non-deterministic GC thread"],
+        ["Purpose", "Prevent reassignment/override/subclass", "Guaranteed resource cleanup", "Legacy last-chance cleanup"],
+        ["Status in Java 21", "Core language feature", "Core language feature", "Deprecated for removal (JEP 421)"],
+        ["Modern Alternative", "N/A (also sealed / record)", "Prefer try-with-resources", "AutoCloseable or java.lang.ref.Cleaner"]
+      ]
+    },
+    "pitfalls": [
+      {
+        "title": "Trap: Confusing final reference with deep immutability",
+        "explanation": "Declaring `final List<String> items = new ArrayList<>()` prevents `items = ...`, not `items.add(\"x\")`."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 9", "note": "Object.finalize() marked @Deprecated." },
+      { "ecosystem": "Java 18 (JEP 421)", "note": "Object.finalize() marked deprecated(forRemoval = true)." }
+    ],
+    "followUps": [
+      { "question": "Why is finalize() being removed from Java?", "answer": "It delays memory reclamation across multiple GC cycles, can resurrect dead objects, lacks ordering guarantees, and risks thread deadlocks on the single Finalizer thread." },
+      { "question": "How does java.lang.ref.Cleaner improve on finalize()?", "answer": "Cleaner uses PhantomReference in a separate static cleaning action that has no reference to the dying object, making accidental resurrection impossible." },
+      { "question": "Can a class be both final and abstract?", "answer": "No—final forbids subclassing while abstract requires subclassing to instantiate, so javac rejects combining them." }
+    ],
+    "references": [
+      { "title": "JEP 421: Deprecate Finalization for Removal", "url": "https://openjdk.org/jeps/421" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "final-finally-finalize-compare",
+        "kind": "compare",
+        "title": "final vs finally vs finalize()",
+        "direction": "LR",
+        "groups": [
+          { "id": "g_final", "label": "final (Keyword)", "tone": "compute" },
+          { "id": "g_finally", "label": "finally (Block)", "tone": "success" },
+          { "id": "g_finalize", "label": "finalize() (Deprecated)", "tone": "danger" }
+        ],
+        "nodes": [
+          { "id": "f_use", "label": "Var / Method / Class", "sublabel": "restricts change", "shape": "rounded", "tone": "compute", "group": "g_final" },
+          { "id": "f_when", "label": "Compile & Init Time", "sublabel": "javac enforced", "shape": "rounded", "tone": "compute", "group": "g_final" },
+          { "id": "y_use", "label": "try / catch Cleanup", "sublabel": "deterministic exit", "shape": "rounded", "tone": "success", "group": "g_finally" },
+          { "id": "y_when", "label": "Block Unwind", "sublabel": "prefer AutoCloseable", "shape": "rounded", "tone": "success", "group": "g_finally" },
+          { "id": "z_use", "label": "Object.finalize()", "sublabel": "legacy GC hook", "shape": "rounded", "tone": "danger", "group": "g_finalize" },
+          { "id": "z_when", "label": "JEP 421 Removal", "sublabel": "use Cleaner instead", "shape": "rounded", "tone": "danger", "group": "g_finalize" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "f_use", "to": "f_when" },
+          { "id": "e2", "from": "y_use", "to": "y_when" },
+          { "id": "e3", "from": "z_use", "to": "z_when" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Role in Java", "narration": "final is a modifier, finally is a try-exit block, and finalize() was an Object GC callback.", "highlight": ["f_use", "y_use", "z_use"] },
+          { "id": "s2", "title": "Execution timing", "narration": "final is enforced by javac, finally runs at block exit, and finalize() ran asynchronously during GC.", "highlight": ["f_when", "y_when", "z_when", "e1", "e2", "e3"] },
+          { "id": "s3", "title": "Modern status", "narration": "final and finally remain core Java; finalize() is deprecated for removal in favor of AutoCloseable/Cleaner.", "highlight": ["f_use", "y_when", "z_when"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "EXC-004",
+    "topicId": "EXC",
+    "slug": "how-does-try-with-resources-work-autocloseable-closing-order-and-suppressed-exceptions",
+    "originalText": "How does try-with-resources work: AutoCloseable, closing order and suppressed exceptions?",
+    "question": "How does try-with-resources work: `AutoCloseable`, closing order, and suppressed exceptions?",
+    "correctionNote": null,
+    "aliases": ["try with resources", "autocloseable closing order", "suppressed exceptions java"],
+    "level": "M",
+    "frequency": "high",
+    "fromRealInterview": true,
+    "sourceTags": ["U61"],
+    "shortAnswer": {
+      "oneLiner": "try-with-resources automatically closes AutoCloseable resources in reverse declaration order and attaches any close() failure to the primary exception via addSuppressed().",
+      "answer": "Introduced in Java 7, `try-with-resources` manages any object implementing `java.lang.AutoCloseable` (or its sub-interface `Closeable`). The compiler desugars the block into a `try-finally` structure that invokes `close()` automatically when the block exits—whether normally or via an exception. Multiple resources declared in the `try (...)` header are closed in **reverse order** of declaration (LIFO, so outer wrappers close before inner streams). Crucially, if the `try` body throws an exception *and* `close()` also throws one, the `try` body's exception stays the primary exception while the `close()` exception is attached as a **suppressed exception**, retrievable via `Throwable.getSuppressed()`. Since Java 9, you can also pass effectively final resource variables declared before the `try` header.",
+      "keyPoints": [
+        "Works with any java.lang.AutoCloseable (or Closeable)",
+        "Closes resources in reverse declaration order (LIFO)",
+        "Preserves try-body exception; close() exception added via addSuppressed()",
+        "Retrieve secondary failures with primaryException.getSuppressed()",
+        "Java 9+ allows effectively-final variables in try(r1; r2)"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Manual finally Close Blocks Were Broken",
+          "markdown": "In pre-Java 7 code, if `read()` threw an `IOException` and `finally { stream.close(); }` also threw an `IOException`, the `close()` exception completely overwrote the root-cause `read()` exception. `try-with-resources` fixes both resource leaks and exception masking."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Desugaring, LIFO Closing, and Suppressed Exceptions",
+          "markdown": "Trace what `javac` generates for `try (R1 r1 = ...; R2 r2 = ...)`: ",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Acquire resources in order", "detail": "r1 opens first, then r2 (e.g., FileInputStream then BufferedReader)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Execute try body", "detail": "Body runs; if an exception occurs, javac stores it as primaryThrowable." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Close r2 then r1 (LIFO)", "detail": "r2.close() runs before r1.close() so buffers flush before closing the underlying stream." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Attach suppressed exceptions", "detail": "If close() throws while primaryThrowable exists, primaryThrowable.addSuppressed(closeEx) preserves both." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Watch the sequence between caller, outer resource `r2`, and inner resource `r1` during failure and cleanup.",
+          "diagramIds": ["try-with-resources-seq"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Demonstrating reverse closing order and `getSuppressed()`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "JDBC, Files, and Java 9 Effectively-Final Resources",
+          "markdown": "JDBC `Connection`, `PreparedStatement`, and `ResultSet` all implement `AutoCloseable`; closing them in reverse order (`ResultSet -> PreparedStatement -> Connection`) prevents driver leaks."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Watch out for wrapping constructors inside a single expression like `new BufferedReader(new FileReader(p))`—if `BufferedReader`'s constructor fails, the inner `FileReader` is not tracked separately unless declared as its own resource."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Key enhancements:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common interview follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Put on socks then shoes; take off shoes then socks (LIFO).** And the body's exception always wears the crown; `close()` failures ride along in `getSuppressed()`."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS §14.20.3:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "twr-suppressed-demo",
+        "title": "Reverse Close Order & Suppressed Exceptions (Java 21)",
+        "language": "java",
+        "filename": "TryWithResourcesDemo.java",
+        "runnableStandalone": true,
+        "code": "public class TryWithResourcesDemo {\n    static class Res implements AutoCloseable {\n        private final String name;\n        Res(String name) { this.name = name; }\n        public void close() {\n            System.out.println(\"Closing \" + name);\n            throw new IllegalStateException(\"close failed: \" + name);\n        }\n    }\n\n    public static void main(String[] args) {\n        Res r1 = new Res(\"inner\");\n        Res r2 = new Res(\"outer\");\n        try (r1; r2) {\n            throw new RuntimeException(\"body failed\");\n        } catch (Exception e) {\n            System.out.println(\"Primary: \" + e.getMessage());\n            for (Throwable sup : e.getSuppressed()) {\n                System.out.println(\"Suppressed: \" + sup.getMessage());\n            }\n        }\n    }\n}",
+        "expectedOutput": "Closing outer\nClosing inner\nPrimary: body failed\nSuppressed: close failed: outer\nSuppressed: close failed: inner"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Nesting two constructors in one resource declaration",
+        "explanation": "If you write `try (var br = new BufferedReader(new FileReader(f)))` and BufferedReader throws during construction, FileReader's close() won't run. Declare `var fr = new FileReader(f); var br = new BufferedReader(fr)` separately."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7", "note": "try-with-resources and Throwable.getSuppressed() introduced." },
+      { "ecosystem": "Java 9", "note": "Effectively final variables declared outside try(...) can be passed directly." }
+    ],
+    "followUps": [
+      { "question": "What is the difference between AutoCloseable and Closeable?", "answer": "Closeable extends AutoCloseable, restricts close() to throw only IOException (instead of Exception), and requires close() to be idempotent." },
+      { "question": "What happens if a resource variable in try(...) evaluates to null?", "answer": "The JVM checks for non-null before calling close(), so a null resource simply skips close() without throwing NullPointerException." },
+      { "question": "Does try-with-resources work if no catch or finally block is written?", "answer": "Yes—try (var r = ...) { ... } is valid on its own, and the compiler generates the hidden finally cleanup." }
+    ],
+    "references": [
+      { "title": "JLS §14.20.3: try-with-resources", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.20.3" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "try-with-resources-seq",
+        "kind": "sequence",
+        "title": "try-with-resources LIFO Close & Suppressed Flow",
+        "participants": [
+          { "id": "caller", "label": "Caller / try()", "shape": "actor", "tone": "compute" },
+          { "id": "r1", "label": "r1 (Inner)", "shape": "rect", "tone": "storage" },
+          { "id": "r2", "label": "r2 (Outer)", "shape": "rect", "tone": "network" }
+        ],
+        "messages": [
+          { "id": "m1", "from": "caller", "to": "r1", "label": "1. open r1" },
+          { "id": "m2", "from": "caller", "to": "r2", "label": "2. open r2" },
+          { "id": "m3", "from": "r2", "to": "caller", "label": "3. body throws primaryEx", "reply": true },
+          { "id": "m4", "from": "caller", "to": "r2", "label": "4. r2.close() -> addSuppressed()", "reply": false },
+          { "id": "m5", "from": "caller", "to": "r1", "label": "5. r1.close() -> addSuppressed()", "reply": false }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Open in declaration order", "narration": "Resources r1 and r2 are opened left-to-right in the try(...) header.", "highlight": ["caller", "r1", "r2", "m1", "m2"] },
+          { "id": "s2", "title": "Primary exception in body", "narration": "If the try body throws an exception, javac saves it as the primary exception.", "highlight": ["m3"] },
+          { "id": "s3", "title": "Close outer r2 first", "narration": "r2 closes before r1 (LIFO). If r2.close() throws, it is attached via addSuppressed().", "highlight": ["m4"] },
+          { "id": "s4", "title": "Close inner r1 last", "narration": "r1 closes last; its exception is also attached via addSuppressed(), keeping primaryEx intact.", "highlight": ["m5"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "EXC-005",
+    "topicId": "EXC",
+    "slug": "custom-exceptions-and-best-practices-exception-chaining-multi-catch-translate-vs-propagate",
+    "originalText": "Custom exceptions and best practices: exception chaining, multi-catch, translate vs propagate.",
+    "question": "What are Java exception best practices: custom exceptions, chaining, multi-catch, and translate vs propagate?",
+    "correctionNote": null,
+    "aliases": ["custom exceptions java", "exception chaining", "translate vs propagate exception"],
+    "level": "M",
+    "frequency": "medium",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "Never swallow exceptions, always preserve the original cause when chaining, use multi-catch to avoid duplicate handlers, and translate low-level exceptions at layer boundaries.",
+      "answer": "Good Java exception handling balances clean abstractions with complete diagnostics. Create custom exceptions (typically extending `RuntimeException` for business or unrecoverable errors, and `Exception` only when callers can meaningfully recover) with constructors that accept both a message and a `Throwable cause`. Always chain the original exception (`new OrderFailedException(\"msg\", e)`) instead of swallowing it or logging and dropping the stack trace. Use Java 7+ multi-catch (`catch (IOException | SQLException e)`) when multiple unrelated exceptions share identical recovery logic—noting the caught parameter `e` is implicitly `final`. Finally, translate low-level exceptions at architectural boundaries (for example, Spring translating `SQLException` into `DataAccessException` or mapping domain exceptions to HTTP `ProblemDetail` via `@RestControllerAdvice`).",
+      "keyPoints": [
+        "Never swallow exceptions or printStackTrace() silently",
+        "Always preserve the root cause via constructor chaining (message, cause)",
+        "Multi-catch `catch (A | B e)` makes `e` implicitly final and forbids inheritance pairs",
+        "Translate low-level exceptions at layer boundaries (e.g., Spring DataAccessException)",
+        "Use unchecked exceptions for invariants/business failures; checked for recoverable I/O"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Exception Design Shapes Maintainability",
+          "markdown": "Leaking `SQLException` from a repository into a REST controller couples business logic to JDBC. Conversely, catching `Exception` and returning `null` hides root causes in production."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Boundary Translation & Chaining Flow",
+          "markdown": "Follow an exception from the persistence layer up to the HTTP API:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Low-level failure", "detail": "JDBC or HTTP client throws a driver/network exception (e.g., SQLException)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Translate & chain cause", "detail": "Repository/service catches and wraps it in a domain exception while passing the original cause." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Central API mapping", "detail": "@RestControllerAdvice maps the domain exception to HTTP status + RFC 9457 ProblemDetail." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Trace how exceptions are chained and translated across application layers.",
+          "diagramIds": ["exception-chaining-flow"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Custom unchecked exception with cause chaining and Java multi-catch:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Spring DataAccessException & ProblemDetail",
+          "markdown": "Spring's `JdbcTemplate` and Spring Data repositories automatically translate vendor-specific `SQLException` codes into unchecked `DataAccessException` subclasses (like `DuplicateKeyException`)."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Avoid the log-and-rethrow anti-pattern (`log.error(e); throw e;`) at every layer—log once at the handling boundary."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Exception ergonomics across Java & Spring:"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Don't drop the baton:** when translating an exception across layers, always pass `cause` to `super(message, cause)`."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against Effective Java & Oracle Docs:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "custom-exception-chaining-demo",
+        "title": "Custom Exception Chaining & Multi-Catch (Java 21)",
+        "language": "java",
+        "filename": "CustomExceptionDemo.java",
+        "runnableStandalone": true,
+        "code": "public class CustomExceptionDemo {\n    static class PaymentProcessingException extends RuntimeException {\n        PaymentProcessingException(String msg, Throwable cause) { super(msg, cause); }\n    }\n\n    static void callGateway(int mode) {\n        try {\n            if (mode == 1) throw new IllegalStateException(\"socket reset\");\n            throw new NumberFormatException(\"bad amount\");\n        } catch (IllegalStateException | NumberFormatException e) {\n            throw new PaymentProcessingException(\"Payment failed at gateway\", e);\n        }\n    }\n\n    public static void main(String[] args) {\n        try {\n            callGateway(1);\n        } catch (PaymentProcessingException e) {\n            System.out.println(e.getMessage() + \" -> cause: \" + e.getCause().getMessage());\n        }\n    }\n}",
+        "expectedOutput": "Payment failed at gateway -> cause: socket reset"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Putting a parent and child class in the same multi-catch",
+        "explanation": "`catch (IOException | FileNotFoundException e)` fails to compile because FileNotFoundException is already a subclass of IOException."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 7+", "note": "Multi-catch (`catch (A | B e)`) and precise rethrow analysis added." },
+      { "ecosystem": "Spring 6+", "note": "Built-in RFC 9457 ProblemDetail support in @RestControllerAdvice." }
+    ],
+    "followUps": [
+      { "question": "Why is the variable `e` effectively final in a multi-catch block?", "answer": "Because `e` could hold any of the union types at runtime, disallowing reassignment preserves type safety across the alternatives." },
+      { "question": "When should a custom exception be checked vs unchecked?", "answer": "Use checked only if the immediate caller can reasonably recover (e.g., retry or alternate path); use unchecked for invariant violations, configuration errors, or non-recoverable infrastructure failures." },
+      { "question": "What does `Throwable.initCause()` do?", "answer": "It attaches a cause retroactively when an exception class lacks a `(String, Throwable)` constructor." }
+    ],
+    "references": [
+      { "title": "Oracle Java Tutorial: Chained Exceptions", "url": "https://docs.oracle.com/javase/tutorial/essential/exceptions/chained.html" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "exception-chaining-flow",
+        "kind": "flow",
+        "title": "Layer-Boundary Exception Translation",
+        "direction": "LR",
+        "nodes": [
+          { "id": "repo", "label": "Repository / JDBC", "sublabel": "SQLException", "shape": "cylinder", "tone": "storage" },
+          { "id": "svc", "label": "Service Layer", "sublabel": "wrap & chain cause", "shape": "rounded", "tone": "compute" },
+          { "id": "adv", "label": "@RestControllerAdvice", "sublabel": "map to HTTP status", "shape": "rounded", "tone": "warning" },
+          { "id": "cli", "label": "HTTP ProblemDetail", "sublabel": "clean 4xx/5xx JSON", "shape": "rounded", "tone": "success" }
+        ],
+        "edges": [
+          { "id": "e1", "from": "repo", "to": "svc", "label": "throws low-level" },
+          { "id": "e2", "from": "svc", "to": "adv", "label": "domain exception(cause)" },
+          { "id": "e3", "from": "adv", "to": "cli", "label": "log once + respond" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Low-level failure", "narration": "Persistence or external client raises a technical exception like SQLException.", "highlight": ["repo", "e1"] },
+          { "id": "s2", "title": "Translate & preserve cause", "narration": "Service/DAO translates it into a domain/Spring exception while retaining the root cause.", "highlight": ["svc", "e2"] },
+          { "id": "s3", "title": "Global handler formats response", "narration": "@RestControllerAdvice logs the full chain once and returns a clean ProblemDetail response.", "highlight": ["adv", "cli", "e3"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "EXC-006",
+    "topicId": "EXC",
+    "slug": "what-are-the-exception-rules-for-method-overriding",
+    "originalText": "What are the exception rules for method overriding?",
+    "question": "What are the exception rules for method overriding in Java?",
+    "correctionNote": null,
+    "aliases": ["exception rules method overriding", "checked exception override rule"],
+    "level": "M",
+    "frequency": "medium",
+    "fromRealInterview": false,
+    "sourceTags": ["+"],
+    "shortAnswer": {
+      "oneLiner": "An overriding method cannot throw new or broader checked exceptions than the overridden method, whereas unchecked exceptions are unrestricted.",
+      "answer": "Because of polymorphism (Liskov Substitution Principle), callers using a superclass or interface reference only expect the checked exceptions declared on the parent method. Therefore, an overriding method in a subclass **cannot declare any new or broader checked exceptions**—it may declare the **same** checked exceptions, **narrower** subclasses of them, or **fewer/none** at all. On the other hand, **unchecked exceptions** (`RuntimeException` and `Error`) are completely unrestricted: an override can throw any runtime exception even if the parent declares none. Note that if the parent method declares no exceptions at all, the override cannot declare any checked exceptions.",
+      "keyPoints": [
+        "Override may throw same, narrower, or no checked exceptions",
+        "Override cannot throw new or broader checked exceptions",
+        "Unchecked exceptions (RuntimeException) have no override restriction",
+        "Enforces Liskov Substitution Principle for polymorphic callers"
+      ]
+    },
+    "deepAnswer": {
+      "sections": [
+        {
+          "key": "why",
+          "title": "Why Java Enforces Narrowing on Checked Exceptions",
+          "markdown": "If `Parent p = new Child(); p.run();` compiles because `Parent.run()` only declares `IOException`, allowing `Child.run()` to add `SQLException` would break every caller's `try-catch` contract at runtime."
+        },
+        {
+          "key": "howItWorks",
+          "title": "Compiler Checks for Overridden Signatures",
+          "markdown": "Check what `javac` allows when overriding a parent method:",
+          "steps": [
+            { "stepNumber": 1, "stepId": "s1", "title": "Parent declares checked E", "detail": "Caller is already forced to handle E (e.g., IOException)." },
+            { "stepNumber": 2, "stepId": "s2", "title": "Child narrows or drops E", "detail": "Valid: Child throws FileNotFoundException (subtype of IOException) or declares nothing." },
+            { "stepNumber": 3, "stepId": "s3", "title": "Child widens or adds checked", "detail": "Compile error: Exception or SQLException violates the parent contract." },
+            { "stepNumber": 4, "stepId": "s4", "title": "Child adds unchecked", "detail": "Valid: IllegalStateException or any RuntimeException is always permitted." }
+          ]
+        },
+        {
+          "key": "diagramWalkthrough",
+          "title": "Diagram Walkthrough",
+          "markdown": "Inspect valid vs invalid override signatures relative to `Parent.load()`.",
+          "diagramIds": ["override-exception-rules"]
+        },
+        {
+          "key": "code",
+          "title": "Runnable Java 21 Example",
+          "markdown": "Narrowing `IOException` to `FileNotFoundException` and throwing `RuntimeException`:"
+        },
+        {
+          "key": "realWorld",
+          "title": "Interfaces, Functional Interfaces, and Overloading",
+          "markdown": "Remember that **method overloading** (different parameter list) has NO exception restriction at all—the narrowing rule applies strictly to **overriding** (and implementing interface methods)."
+        },
+        {
+          "key": "pitfalls",
+          "title": "Common Pitfalls & Interviewer Traps",
+          "markdown": "Constructors are *not* inherited/overridden, though a subclass constructor must declare or handle any checked exceptions thrown by `super(...)`."
+        },
+        {
+          "key": "versionNotes",
+          "title": "Version Evolution",
+          "markdown": "Consistent since Java 1.0 (JLS §8.4.8.3):"
+        },
+        {
+          "key": "followUps",
+          "title": "Likely Follow-Up Questions",
+          "markdown": "Common follow-ups:"
+        },
+        {
+          "key": "memoryHook",
+          "title": "Memory Hook",
+          "markdown": "**Promise less, never more:** a child override can narrow or drop checked promises, never add new checked surprises."
+        },
+        {
+          "key": "references",
+          "title": "Official References",
+          "markdown": "Verified against JLS §8.4.8.3:"
+        }
+      ]
+    },
+    "codeExamples": [
+      {
+        "id": "override-exceptions-demo",
+        "title": "Valid Exception Narrowing in Method Overriding (Java 21)",
+        "language": "java",
+        "filename": "OverrideExceptionDemo.java",
+        "runnableStandalone": true,
+        "code": "import java.io.FileNotFoundException;\nimport java.io.IOException;\n\npublic class OverrideExceptionDemo {\n    static class Reader {\n        String read() throws IOException { return \"base\"; }\n    }\n\n    static class FileReaderSub extends Reader {\n        @Override\n        String read() throws FileNotFoundException, IllegalStateException {\n            return \"narrowed checked + unchecked allowed\";\n        }\n    }\n\n    public static void main(String[] args) throws IOException {\n        Reader r = new FileReaderSub();\n        System.out.println(r.read());\n    }\n}",
+        "expectedOutput": "narrowed checked + unchecked allowed"
+      }
+    ],
+    "compareTable": null,
+    "pitfalls": [
+      {
+        "title": "Trap: Confusing subclass constructor throws rules with method overriding",
+        "explanation": "A subclass constructor CAN declare broader checked exceptions than `super()`, as long as it includes (or catches) whatever checked exceptions `super()` throws."
+      }
+    ],
+    "versionNotes": [
+      { "ecosystem": "Java 1.0–21", "note": "JLS §8.4.8.3 exception compatibility rules apply uniformly to class overrides and interface implementations." }
+    ],
+    "followUps": [
+      { "question": "What if a class implements two interfaces whose matching method declares different checked exceptions?", "answer": "The implementing method may only declare checked exceptions that are assignable to EVERY overridden interface's throws clause (e.g., the common intersection, or none)." },
+      { "question": "Does the same rule apply to method overloading?", "answer": "No—overloaded methods are distinct methods with different parameter lists, so each can declare arbitrary checked or unchecked exceptions." },
+      { "question": "Can an override throw fewer exceptions (even zero) when the parent throws IOException?", "answer": "Yes—throwing fewer or no checked exceptions satisfies the parent's contract." }
+    ],
+    "references": [
+      { "title": "JLS §8.4.8.3: Requirements in Overriding and Hiding", "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html#jls-8.4.8.3" }
+    ],
+    "diagrams": [
+      {
+        "version": 1,
+        "id": "override-exception-rules",
+        "kind": "class",
+        "title": "Method Overriding Exception Rules",
+        "direction": "TB",
+        "nodes": [
+          { "id": "par", "label": "Parent", "shape": "class", "tone": "compute", "classBody": { "methods": ["+ load() throws IOException"] } },
+          { "id": "ok", "label": "ValidChild", "shape": "class", "tone": "success", "classBody": { "methods": ["+ load() throws FileNotFoundEx", "+ load() throws RuntimeEx"] } },
+          { "id": "bad", "label": "InvalidChild", "shape": "class", "tone": "danger", "classBody": { "methods": ["+ load() throws Exception"] } }
+        ],
+        "edges": [
+          { "id": "e1", "from": "ok", "to": "par", "kind": "inherits", "label": "narrower / unchecked" },
+          { "id": "e2", "from": "bad", "to": "par", "kind": "inherits", "label": "broader -> compile err", "style": "dashed" }
+        ],
+        "steps": [
+          { "id": "s1", "title": "Parent contract", "narration": "Parent declares throws IOException, setting the upper bound for checked exceptions.", "highlight": ["par"] },
+          { "id": "s2", "title": "Valid narrowing & unchecked", "narration": "ValidChild can narrow IOException to FileNotFoundException, drop it, or throw any RuntimeException.", "highlight": ["ok", "e1"] },
+          { "id": "s3", "title": "Broader checked rejected", "narration": "InvalidChild cannot widen to Exception or add unrelated checked exceptions like SQLException.", "highlight": ["bad", "e2"] }
+        ]
+      }
+    ]
   }
 ]
