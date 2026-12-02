@@ -13,28 +13,29 @@ import {
   isFeatureAskEnabled,
   recordRuntimeSpend,
 } from '@/lib/runtime/guards';
-import { ShortAnswerSchema } from '@/lib/schema';
 
 export const maxDuration = 60;
 
+// Gemini response_schema rejects JSON Schema `exclusiveMinimum` (e.g. z.number().positive())
 const AskGeneratedSchema = z.object({
-  shortAnswer: ShortAnswerSchema,
+  shortAnswer: z.object({
+    oneLiner: z.string(),
+    answer: z.string(),
+    keyPoints: z.array(z.string()),
+  }),
   why: z.string(),
-  howItWorks: z
-    .array(
-      z.object({
-        stepNumber: z.number().int().positive(),
-        title: z.string(),
-        detail: z.string(),
-      })
-    )
-    .min(2)
-    .max(6),
+  howItWorks: z.array(
+    z.object({
+      stepNumber: z.number().int(),
+      title: z.string(),
+      detail: z.string(),
+    })
+  ),
   realWorld: z.string(),
   codeSnippet: z
     .object({
       title: z.string(),
-      language: z.string().default('java'),
+      language: z.string(),
       code: z.string(),
     })
     .optional(),
@@ -92,9 +93,18 @@ export async function POST(request: Request) {
       recordRuntimeSpend(res.estCostUsd);
 
       if (res.ok && res.data) {
+        const normalizedShort = {
+          oneLiner: res.data.shortAnswer.oneLiner.slice(0, 195),
+          answer: res.data.shortAnswer.answer,
+          keyPoints: res.data.shortAnswer.keyPoints.slice(0, 6),
+        };
         const deepDive: OfflineDeepDivePayload = {
           why: res.data.why,
-          howItWorks: res.data.howItWorks,
+          howItWorks: res.data.howItWorks.slice(0, 6).map((s, i) => ({
+            stepNumber: i + 1,
+            title: s.title,
+            detail: s.detail,
+          })),
           realWorld: res.data.realWorld,
           memoryHook: res.data.memoryHook,
           pitfalls: [res.data.pitfall],
@@ -103,7 +113,7 @@ export async function POST(request: Request) {
           codeExample: res.data.codeSnippet
             ? {
                 title: res.data.codeSnippet.title,
-                language: res.data.codeSnippet.language,
+                language: res.data.codeSnippet.language || 'java',
                 code: res.data.codeSnippet.code,
               }
             : null,
@@ -114,8 +124,8 @@ export async function POST(request: Request) {
           ...offline,
           mode: 'ai-draft',
           model: res.model,
-          groundedAnswer: res.data.shortAnswer.answer,
-          generatedShort: res.data.shortAnswer,
+          groundedAnswer: normalizedShort.answer,
+          generatedShort: normalizedShort,
           deepDive,
           needsReviewDraft: true,
         });

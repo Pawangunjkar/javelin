@@ -20,6 +20,7 @@ const MockEvalSchema = z.object({
   missedKeyPoints: z.array(z.string()),
   feedback: z.string(),
   followUpQuestion: z.string(),
+  followUpAnswer: z.string(),
 });
 
 export async function POST(request: Request) {
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
     if ((await checkRateLimit(ip)) && canSpendRuntimeUsd()) {
       const res = await generateStructured('runtime', MockEvalSchema, [
         new SystemMessage(
-          'Evaluate the candidate Java/Spring interview answer against expectedKeyPoints and referenceAnswer. Score 0-10, list coveredKeyPoints and missedKeyPoints, give natural constructive feedback, and ask one realistic follow-up.'
+          'Evaluate the candidate Java/Spring interview answer against expectedKeyPoints and referenceAnswer. Score 0-10, list coveredKeyPoints and missedKeyPoints, give natural constructive feedback, and ask one realistic followUpQuestion along with a concise model followUpAnswer.'
         ),
         new HumanMessage(
           JSON.stringify({
@@ -73,7 +74,6 @@ export async function POST(request: Request) {
           mode: 'ai-rubric',
           model: res.model,
           ...res.data,
-          followUpAnswer: detail.answer.followUps[0]?.answer ?? null,
           referenceAnswer: detail.answer.shortAnswer.answer,
           oneLiner: detail.answer.shortAnswer.oneLiner,
         });
