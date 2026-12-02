@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
 import { generateStructured } from '@/lib/ai/llm';
-import { answerOfflineQuestion } from '@/lib/ai/offline-ask';
+import {
+  answerOfflineQuestion,
+  type OfflineDeepDivePayload,
+} from '@/lib/ai/offline-ask';
 import {
   canSpendRuntimeUsd,
   checkRateLimit,
@@ -10,13 +13,40 @@ import {
   isFeatureAskEnabled,
   recordRuntimeSpend,
 } from '@/lib/runtime/guards';
-import { DiagramSpecSchema, ShortAnswerSchema } from '@/lib/schema';
+import { ShortAnswerSchema } from '@/lib/schema';
 
 export const maxDuration = 60;
 
 const AskGeneratedSchema = z.object({
   shortAnswer: ShortAnswerSchema,
-  diagram: DiagramSpecSchema.optional(),
+  why: z.string(),
+  howItWorks: z
+    .array(
+      z.object({
+        stepNumber: z.number().int().positive(),
+        title: z.string(),
+        detail: z.string(),
+      })
+    )
+    .min(2)
+    .max(6),
+  realWorld: z.string(),
+  codeSnippet: z
+    .object({
+      title: z.string(),
+      language: z.string().default('java'),
+      code: z.string(),
+    })
+    .optional(),
+  pitfall: z.object({
+    title: z.string(),
+    explanation: z.string(),
+  }),
+  followUp: z.object({
+    question: z.string(),
+    answer: z.string(),
+  }),
+  memoryHook: z.string(),
 });
 
 export async function POST(request: Request) {
@@ -33,34 +63,60 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Query is required' }, { status: 400 });
   }
 
-  // Always try zero-API-key Offline Atlas first
+  // Always check Offline Atlas first — exact curated matches are instant & zero-cost
   const offline = await answerOfflineQuestion(query);
   if (offline.mode === 'offline-atlas') {
     return NextResponse.json(offline);
   }
 
-  // Only invoke an external runtime LLM when explicitly enabled AND an API key exists
-  if (
-    process.env.FEATURE_ASK === 'true' &&
-    hasRuntimeLlmKey() &&
-    offline.intent === 'java_interview'
-  ) {
+  // For custom/pending questions, enhance with runtime LLM (e.g. gemini-3.5-flash-lite) when configured;
+  // seamlessly fall back to offline synthesis if no key, budget cap reached, or call fails.
+  if (hasRuntimeLlmKey() && offline.intent === 'java_interview') {
     const ip =
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
     if ((await checkRateLimit(ip)) && canSpendRuntimeUsd()) {
+      const contextLines = [
+        `User Question: ${query}`,
+        offline.matchedTitle ? `Closest Bank Topic: ${offline.matchedId} — ${offline.matchedTitle}` : null,
+        offline.groundedAnswer ? `Bank Context: ${offline.groundedAnswer}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       const res = await generateStructured('runtime', AskGeneratedSchema, [
         new SystemMessage(
-          'Answer the Java backend interview question concisely (60s spoken short answer + optional valid JDiagram v1 spec).'
+          'You are Javelin, a senior Java & Spring backend interview coach. Give a natural, spoken-ready 60-second answer plus a concise deep-dive (why, 2-5 internal steps, real-world JDK/Spring usage, short Java 21 code example, pitfall, follow-up, and memory hook). Be accurate for Java 21 and Spring Boot 3+.'
         ),
-        new HumanMessage(query),
+        new HumanMessage(contextLines),
       ]);
       recordRuntimeSpend(res.estCostUsd);
+
       if (res.ok && res.data) {
+        const deepDive: OfflineDeepDivePayload = {
+          why: res.data.why,
+          howItWorks: res.data.howItWorks,
+          realWorld: res.data.realWorld,
+          memoryHook: res.data.memoryHook,
+          pitfalls: [res.data.pitfall],
+          followUps: [res.data.followUp],
+          compareTable: offline.deepDive?.compareTable ?? null,
+          codeExample: res.data.codeSnippet
+            ? {
+                title: res.data.codeSnippet.title,
+                language: res.data.codeSnippet.language,
+                code: res.data.codeSnippet.code,
+              }
+            : null,
+          diagrams: offline.deepDive?.diagrams ?? [],
+        };
+
         return NextResponse.json({
           ...offline,
           mode: 'ai-draft',
+          model: res.model,
+          groundedAnswer: res.data.shortAnswer.answer,
           generatedShort: res.data.shortAnswer,
-          generatedDiagram: res.data.diagram ?? null,
+          deepDive,
           needsReviewDraft: true,
         });
       }

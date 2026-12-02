@@ -19,6 +19,7 @@ import type { OfflineAskResponse } from '@/lib/ai/offline-ask';
 
 type AskResult = OfflineAskResponse & {
   mode: OfflineAskResponse['mode'] | 'ai-draft';
+  model?: string;
 };
 
 const STARTER_PROMPTS = [
@@ -179,8 +180,8 @@ export function AskClient({
                 </div>
               ) : (
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-500">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  AI-generated draft, not yet reviewed
+                  <Sparkles className="h-3.5 w-3.5" />
+                  AI-Enhanced Draft{result.model ? ` (${result.model})` : ''} · Not Yet Human-Reviewed
                 </div>
               )}
 

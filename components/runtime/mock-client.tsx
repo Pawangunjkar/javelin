@@ -14,6 +14,7 @@ import type { FlashcardItem } from '@/lib/db/queries';
 
 interface EvalResult {
   mode?: 'offline-rubric' | 'ai-rubric';
+  model?: string;
   score: number;
   coveredKeyPoints: string[];
   missedKeyPoints: string[];
@@ -245,10 +246,17 @@ export function MockClient({
         {evalRes && (
           <div className="space-y-4 border-t border-[var(--border)] pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-base font-bold text-[var(--accent)]">
-                <Sparkles className="h-4 w-4" />
-                Score: {evalRes.score}/10
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-base font-bold text-[var(--accent)]">
+                  <Sparkles className="h-4 w-4" />
+                  Score: {evalRes.score}/10
+                </span>
+                <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 text-[11px] text-[var(--fg-muted)]">
+                  {evalRes.mode === 'ai-rubric'
+                    ? `AI Rubric${evalRes.model ? ` (${evalRes.model})` : ''}`
+                    : 'Offline Rubric'}
+                </span>
+              </div>
               <div className="flex items-center gap-3 text-xs">
                 <Link
                   href={`/q/${current.id}/${current.slug}`}

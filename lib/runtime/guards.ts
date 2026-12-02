@@ -13,11 +13,16 @@ export function isFeatureMockEnabled(): boolean {
 }
 
 export function hasRuntimeLlmKey(): boolean {
-  const provider = process.env.RUNTIME_PROVIDER || 'anthropic';
+  const provider = process.env.RUNTIME_PROVIDER;
   if (provider === 'google') {
     return Boolean(process.env.GOOGLE_API_KEY?.trim());
   }
-  return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+  if (provider === 'anthropic') {
+    return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+  }
+  return Boolean(
+    process.env.GOOGLE_API_KEY?.trim() || process.env.ANTHROPIC_API_KEY?.trim()
+  );
 }
 
 export async function checkRateLimit(ip: string, maxPerMinute = 12): Promise<boolean> {

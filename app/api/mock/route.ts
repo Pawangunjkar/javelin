@@ -46,19 +46,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Question answer not found' }, { status: 404 });
   }
 
-  // Use external LLM when explicitly enabled AND an API key is configured; otherwise grade locally
-  if (process.env.FEATURE_MOCK === 'true' && hasRuntimeLlmKey()) {
+  // Use external runtime LLM (e.g. gemini-3.5-flash-lite) when a key is configured;
+  // seamlessly fall back to the local offline rubric grader if no key, cap reached, or call fails.
+  if (hasRuntimeLlmKey()) {
     const ip =
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
     if ((await checkRateLimit(ip)) && canSpendRuntimeUsd()) {
       const res = await generateStructured('runtime', MockEvalSchema, [
         new SystemMessage(
-          'Evaluate the candidate interview answer against the expected keyPoints and reference answer. Score 0-10 and ask one realistic follow-up.'
+          'Evaluate the candidate Java/Spring interview answer against expectedKeyPoints and referenceAnswer. Score 0-10, list coveredKeyPoints and missedKeyPoints, give natural constructive feedback, and ask one realistic follow-up.'
         ),
         new HumanMessage(
           JSON.stringify({
             question: detail.question.question,
             expectedKeyPoints: detail.answer.shortAnswer.keyPoints,
+            mustCover: detail.question.mustCover,
             referenceAnswer: detail.answer.shortAnswer.answer,
             candidateAnswer: body.userAnswer.slice(0, 2000),
           })
@@ -69,6 +71,7 @@ export async function POST(request: Request) {
       if (res.ok && res.data) {
         return NextResponse.json({
           mode: 'ai-rubric',
+          model: res.model,
           ...res.data,
           followUpAnswer: detail.answer.followUps[0]?.answer ?? null,
           referenceAnswer: detail.answer.shortAnswer.answer,

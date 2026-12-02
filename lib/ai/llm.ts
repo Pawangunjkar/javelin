@@ -26,6 +26,9 @@ const PRICE_PER_1M_TOKENS: Record<string, { in: number; out: number }> = {
   'claude-haiku-5-5': { in: 0.8, out: 4 },
   'gemini-2.5-pro': { in: 1.25, out: 10 },
   'gemini-2.5-flash': { in: 0.15, out: 0.6 },
+  'gemini-3.5-flash-lite': { in: 0.1, out: 0.4 },
+  'gemini-3.1-flash-lite': { in: 0.1, out: 0.4 },
+  'gemini-flash-lite-latest': { in: 0.1, out: 0.4 },
 };
 
 export function estimateCostUsd(
@@ -56,9 +59,22 @@ export function resolveModelConfig(role: LlmRole): {
       model: process.env.REVIEWER_MODEL || 'gemini-2.5-pro',
     };
   }
+  const explicitRuntimeProvider = process.env.RUNTIME_PROVIDER as
+    | ProviderName
+    | undefined;
+  const inferredRuntimeProvider: ProviderName =
+    explicitRuntimeProvider ||
+    (process.env.GOOGLE_API_KEY?.trim() && !process.env.ANTHROPIC_API_KEY?.trim()
+      ? 'google'
+      : 'anthropic');
+
   return {
-    provider: (process.env.RUNTIME_PROVIDER as ProviderName) || 'anthropic',
-    model: process.env.RUNTIME_MODEL || 'claude-haiku-4-5',
+    provider: inferredRuntimeProvider,
+    model:
+      process.env.RUNTIME_MODEL ||
+      (inferredRuntimeProvider === 'google'
+        ? 'gemini-3.5-flash-lite'
+        : 'claude-haiku-4-5'),
   };
 }
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { estimateCostUsd, resolveModelConfig } from './llm';
 import { answerOfflineQuestion } from './offline-ask';
 import { evaluateOfflineMockAnswer } from './offline-mock';
 import { expandQueryTerms, textCoversConcept } from './offline-search';
 import { getQuestionDetailUncached, searchQuestions } from '@/lib/db/queries';
+import { hasRuntimeLlmKey } from '@/lib/runtime/guards';
 
 describe('Offline Search, Ask & Mock Engine (zero API key)', () => {
   it('expands Java/Spring domain synonyms in search queries', async () => {
@@ -58,5 +60,40 @@ describe('Offline Search, Ask & Mock Engine (zero API key)', () => {
         'Treeification threshold 8'
       )
     ).toBe(true);
+  });
+
+  it('auto-selects cost-friendly gemini-3.5-flash-lite when GOOGLE_API_KEY is present and degrades cleanly without keys', () => {
+    const prevGoogle = process.env.GOOGLE_API_KEY;
+    const prevAnth = process.env.ANTHROPIC_API_KEY;
+    const prevProv = process.env.RUNTIME_PROVIDER;
+    const prevModel = process.env.RUNTIME_MODEL;
+
+    try {
+      delete process.env.GOOGLE_API_KEY;
+      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.RUNTIME_PROVIDER;
+      delete process.env.RUNTIME_MODEL;
+      expect(hasRuntimeLlmKey()).toBe(false);
+
+      process.env.GOOGLE_API_KEY = 'dummy-test-key';
+      expect(hasRuntimeLlmKey()).toBe(true);
+      expect(resolveModelConfig('runtime')).toEqual({
+        provider: 'google',
+        model: 'gemini-3.5-flash-lite',
+      });
+      expect(estimateCostUsd('gemini-3.5-flash-lite', 1_000_000, 1_000_000)).toBeCloseTo(
+        0.5,
+        5
+      );
+    } finally {
+      if (prevGoogle === undefined) delete process.env.GOOGLE_API_KEY;
+      else process.env.GOOGLE_API_KEY = prevGoogle;
+      if (prevAnth === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = prevAnth;
+      if (prevProv === undefined) delete process.env.RUNTIME_PROVIDER;
+      else process.env.RUNTIME_PROVIDER = prevProv;
+      if (prevModel === undefined) delete process.env.RUNTIME_MODEL;
+      else process.env.RUNTIME_MODEL = prevModel;
+    }
   });
 });
