@@ -17,28 +17,42 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: javelin/pnpm-lock.yaml
+          cache-dependency-path: pnpm-lock.yaml
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - name: Install dependencies
-        working-directory: javelin
         run: pnpm install --frozen-lockfile
       - name: Typecheck
-        working-directory: javelin
         run: pnpm typecheck
       - name: Lint
-        working-directory: javelin
         run: pnpm lint
       - name: Unit tests
-        working-directory: javelin
         run: pnpm test
       - name: Build
-        working-directory: javelin
         run: pnpm build
       - name: Install Playwright browsers & run smoke E2E
-        working-directory: javelin
         run: |
-          pnpm exec playwright install chromium
+          pnpm exec playwright install --with-deps chromium
           pnpm exec playwright test
+
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Vercel (when VERCEL_TOKEN secret is configured)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: team_do2ZPGrKKRhMXcHTIgcrAeV0
+          VERCEL_PROJECT_ID: prj_xTiApnp7ISJsBDAVodFnWoUBnTmp
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "VERCEL_TOKEN secret not configured. Connect GitHub at https://vercel.com/portfolio-4080/javelin/settings/git or add VERCEL_TOKEN to GitHub Secrets."
+            exit 0
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
