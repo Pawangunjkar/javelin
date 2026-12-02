@@ -2,5 +2,7 @@ pipeline/
 drizzle/
 .env.local
 e2e/
+**/*.test.ts
+**/*.test.tsx
 playwright-report/
 test-results/
