@@ -150,6 +150,12 @@ export function expandQueryTerms(query: string): {
   };
 }
 
+/** Return true if any meaningful token or synonym belongs to Java/Spring/backend engineering. */
+export function hasDomainKeyword(text: string): boolean {
+  const tokens = extractMeaningfulTokens(text);
+  return tokens.some((t) => SYNONYM_LOOKUP.has(t));
+}
+
 /** Check whether candidate text covers a given target phrase/concept using token + synonym matching. */
 export function textCoversConcept(candidateText: string, concept: string): boolean {
   const normCandidate = normalizeForSearch(candidateText);

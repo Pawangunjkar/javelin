@@ -1,7 +1,11 @@
 import type { QuestionDetail, SearchHit } from '@/lib/db/queries';
 import { getQuestionDetailUncached, searchQuestions } from '@/lib/db/queries';
 import type { CompareTable, FollowUp, Pitfall, ShortAnswer } from '@/lib/schema';
-import { extractMeaningfulTokens, normalizeForSearch } from './offline-search';
+import {
+  extractMeaningfulTokens,
+  hasDomainKeyword,
+  normalizeForSearch,
+} from './offline-search';
 
 export interface OfflineDeepDivePayload {
   why: string | null;
@@ -42,7 +46,7 @@ export interface OfflineAskResponse {
 }
 
 const JAVA_DOMAIN_REGEX =
-  /java|spring|hibernate|jpa|jvm|gc|g1|zgc|thread|executor|completable|volatile|synchronized|lock|deadlock|sql|index|mvcc|acid|kafka|rest|grpc|http|oop|hashmap|map|list|set|stream|lambda|record|sealed|bean|ioc|aop|transactional|security|jwt|oauth|pkce|cors|csrf|docker|kubernetes|micro|saga|outbox|junit|mockito|solid|pattern|exception|throwable|string|optional|generics|pec|comparable|comparator|clone|serial/i;
+  /java|spring|hibernate|jpa|jvm|gc|g1|zgc|thread|executor|completable|volatile|synchronized|lock|deadlock|sql|index|mvcc|acid|kafka|rest|grpc|http|oop|hashmap|map|list|set|stream|lambda|record|sealed|bean|ioc|aop|transactional|security|jwt|oauth|pkce|cors|csrf|docker|kubernetes|micro|saga|outbox|junit|mockito|solid|pattern|exception|throwable|string|optional|generics|pec|comparable|comparator|clone|serial|circuit|bulkhead|resilience|redis|cache|lru|proxy|cglib|reflection|classloader|heap|stack|metaspace|jit|webflux|reactive|tomcat|servlet|filter|interceptor|sharding|replication|cap|pacelc|btree|actuator|maven|gradle/i;
 
 function buildDeepDive(detail: QuestionDetail): OfflineDeepDivePayload | null {
   const ans = detail.answer;
@@ -91,15 +95,20 @@ function findBestFollowUpMatch(
 ): FollowUp | null {
   const followUps = detail.answer?.followUps ?? [];
   if (followUps.length === 0) return null;
-  const qTokens = extractMeaningfulTokens(query);
-  if (qTokens.length === 0) return null;
+
+  // Exclude tokens already in the main question title so asking the main question never triggers a follow-up
+  const mainTitleTokens = new Set(extractMeaningfulTokens(detail.question.question));
+  const specificQueryTokens = extractMeaningfulTokens(query).filter(
+    (t) => !mainTitleTokens.has(t)
+  );
+  if (specificQueryTokens.length < 2) return null;
 
   let best: { item: FollowUp; score: number } | null = null;
   for (const f of followUps) {
-    const fNorm = normalizeForSearch(`${f.question} ${f.answer}`);
+    const fQuestionNorm = normalizeForSearch(f.question);
     let score = 0;
-    for (const t of qTokens) {
-      if (fNorm.includes(t)) score += 1;
+    for (const t of specificQueryTokens) {
+      if (fQuestionNorm.includes(t)) score += 1;
     }
     if (score >= 2 && (!best || score > best.score)) {
       best = { item: f, score };
@@ -115,7 +124,8 @@ function synthesizeFromBankMatches(
 ): OfflineAskResponse {
   const primary = details[0];
   const primaryHit = hits[0];
-  const isJava = JAVA_DOMAIN_REGEX.test(query) || hits.length > 0;
+  const isJava =
+    JAVA_DOMAIN_REGEX.test(query) || hasDomainKeyword(query) || hits.length > 0;
 
   if (!primary) {
     return {

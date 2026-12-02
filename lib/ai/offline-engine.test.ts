@@ -22,10 +22,16 @@ describe('Offline Search, Ask & Mock Engine (zero API key)', () => {
     expect(res.mode).toBe('offline-atlas');
     expect(res.matchedId).toBe('CJ-011');
     expect(res.needsReviewDraft).toBe(false);
+    expect(res.generatedShort?.oneLiner).toMatch(/^String is immutable/);
     expect(res.generatedShort?.keyPoints.length).toBeGreaterThanOrEqual(3);
     expect(res.deepDive?.howItWorks.length).toBeGreaterThan(0);
     expect(res.deepDive?.codeExample?.code).toContain('String');
     expect(res.deepDive?.diagrams.length).toBeGreaterThan(0);
+
+    const customRes = await answerOfflineQuestion(
+      'Explain Resilience4j circuit breaker vs bulkhead'
+    );
+    expect(customRes.intent).toBe('java_interview');
   });
 
   it('answers pending bank questions via offline synthesis without failing', async () => {

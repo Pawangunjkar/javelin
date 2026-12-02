@@ -22,6 +22,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import type { OfflineAskResponse } from '@/lib/ai/offline-ask';
 import type { HydratedDiagram } from '@/lib/data/local-store';
 import type { QuestionDetail } from '@/lib/db/queries';
 import { useQuestionProgress } from '@/lib/hooks/use-question-progress';
@@ -79,6 +80,36 @@ export function QuestionWorkspace({
     0: true,
   });
   const [showCorrectedInfo, setShowCorrectedInfo] = useState(false);
+  const [generatedAnswer, setGeneratedAnswer] = useState<
+    (Omit<OfflineAskResponse, 'mode'> & {
+      mode: OfflineAskResponse['mode'] | 'ai-draft';
+      model?: string;
+    }) | null
+  >(null);
+  const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+
+  const handleGenerateInline = async () => {
+    setGenerating(true);
+    setGenerateError(null);
+    try {
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: question.question }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setGenerateError(data.error ?? 'Failed to generate answer');
+        return;
+      }
+      setGeneratedAnswer(await res.json());
+    } catch {
+      setGenerateError('Network error while generating answer.');
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -331,58 +362,160 @@ export function QuestionWorkspace({
 
       {/* Answer Body */}
       {!answer ? (
-        <div className="mt-8 space-y-5 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
-              <Sparkles className="h-4 w-4" />
-              Offline Study Guide · Full Deep Dive Queued
+        <div className="mt-8 space-y-6">
+          <div className="space-y-5 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--accent)]">
+                <Sparkles className="h-4 w-4" />
+                Offline Study Guide · Full Deep Dive Queued
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateInline()}
+                  disabled={generating}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {generating ? 'Generating…' : 'Generate Answer Here'}
+                </button>
+                <Link
+                  href={`/ask?q=${encodeURIComponent(question.question)}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                >
+                  Open in Ask
+                </Link>
+              </div>
             </div>
-            <Link
-              href={`/ask?q=${encodeURIComponent(question.question)}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
-            >
-              Ask Offline Atlas
-            </Link>
+
+            {generateError && (
+              <p className="text-xs text-red-400">{generateError}</p>
+            )}
+
+            {question.mustCover && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Key Facts &amp; Talking Points to Cover
+                </div>
+                <ul className="space-y-1.5 text-sm leading-relaxed text-[var(--fg)]">
+                  {question.mustCover
+                    .replace(/\b(Must|Fix):\s*/gi, '')
+                    .split(/[.;]+/)
+                    .map((s) => s.trim())
+                    .filter((s) => s.length > 3)
+                    .map((point) => (
+                      <li key={point} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+
+            {question.diagramHints.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--fg-muted)]">
+                <span>Suggested visual models:</span>
+                {question.diagramHints.map((hint) => (
+                  <span
+                    key={hint}
+                    className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-[family-name:var(--font-mono)]"
+                  >
+                    {hint}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <p className="text-xs text-[var(--fg-muted)]">
+              Topic:{' '}
+              <Link href={`/topics/${topic.slug}`} className="text-[var(--cyan)] hover:underline">
+                {topic.name}
+              </Link>
+              . Click <strong>Generate Answer Here</strong> to answer using Gemini (when configured) or offline heuristic synthesis.
+            </p>
           </div>
 
-          {question.mustCover && (
-            <div className="space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-                Key Facts &amp; Talking Points to Cover
+          {generatedAnswer?.generatedShort && (
+            <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-6">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-500">
+                <Sparkles className="h-3.5 w-3.5" />
+                {generatedAnswer.mode === 'ai-draft'
+                  ? `AI Answer${generatedAnswer.model ? ` (${generatedAnswer.model})` : ''}`
+                  : 'Offline Heuristic Synthesis'}
               </div>
-              <ul className="space-y-1.5 text-sm leading-relaxed text-[var(--fg)]">
-                {question.mustCover
-                  .replace(/\b(Must|Fix):\s*/gi, '')
-                  .split(/[.;]+/)
-                  .map((s) => s.trim())
-                  .filter((s) => s.length > 3)
-                  .map((point) => (
-                    <li key={point} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--cyan)]" />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-              </ul>
+
+              {depth === 'short' ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
+                      TL;DR One-Liner
+                    </div>
+                    <p className="mt-1 font-[family-name:var(--font-display)] text-base font-semibold text-[var(--fg)]">
+                      {generatedAnswer.generatedShort.oneLiner}
+                    </p>
+                  </div>
+                  <p className="text-base leading-7 text-[var(--fg)]">
+                    {generatedAnswer.generatedShort.answer}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {generatedAnswer.generatedShort.keyPoints.map((kp) => (
+                      <span
+                        key={kp}
+                        className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)]"
+                      >
+                        {kp}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {generatedAnswer.deepDive?.why && (
+                    <div>
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
+                        Why It Matters
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed text-[var(--fg-muted)]">
+                        {generatedAnswer.deepDive.why}
+                      </p>
+                    </div>
+                  )}
+                  {generatedAnswer.deepDive?.howItWorks && generatedAnswer.deepDive.howItWorks.length > 0 && (
+                    <ol className="space-y-2">
+                      {generatedAnswer.deepDive.howItWorks.map((step) => (
+                        <li
+                          key={step.stepNumber}
+                          className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-sm"
+                        >
+                          <span className="font-[family-name:var(--font-mono)] text-xs font-bold text-[var(--accent)]">
+                            {step.stepNumber}. {step.title}:{' '}
+                          </span>
+                          <span className="text-[var(--fg-muted)]">{step.detail}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {generatedAnswer.deepDive?.codeExample && (
+                    <pre className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 font-[family-name:var(--font-mono)] text-xs leading-6 text-[var(--fg)]">
+                      <code>{generatedAnswer.deepDive.codeExample.code}</code>
+                    </pre>
+                  )}
+                  {generatedAnswer.deepDive?.realWorld && (
+                    <p className="text-sm leading-relaxed text-[var(--fg-muted)]">
+                      <strong className="text-[var(--fg)]">Real-World:</strong>{' '}
+                      {generatedAnswer.deepDive.realWorld}
+                    </p>
+                  )}
+                  {generatedAnswer.deepDive?.memoryHook && (
+                    <div className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/30 p-3 text-xs text-[var(--fg)]">
+                      {generatedAnswer.deepDive.memoryHook}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
-
-          {question.diagramHints.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--fg-muted)]">
-              <span>Suggested visual models:</span>
-              {question.diagramHints.map((hint) => (
-                <span
-                  key={hint}
-                  className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-[family-name:var(--font-mono)]"
-                >
-                  {hint}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <p className="text-xs text-[var(--fg-muted)]">
-            Topic: <Link href={`/topics/${topic.slug}`} className="text-[var(--cyan)] hover:underline">{topic.name}</Link>. You can also run <code className="font-[family-name:var(--font-mono)]">pnpm factory:run --id {question.id}</code> later if you enable Content Factory LLM keys.
-          </p>
         </div>
       ) : depth === 'short' ? (
         /* SHORT ANSWER TAB */
