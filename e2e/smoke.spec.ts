@@ -16,9 +16,15 @@ test('smoke: home -> topic -> golden question -> diagram player -> search', asyn
     page.getByRole('heading', { name: /What is the JVM/i })
   ).toBeVisible();
 
-  // Short answer visible by default, toggle to Deep dive
+  // Short answer visible by default, toggle to Deep dive (retry click until hydrated)
   await expect(page.getByText(/TL;DR One-Liner/i)).toBeVisible();
-  await page.getByRole('tab', { name: /Deep dive/i }).click();
+  const deepTab = page.getByRole('tab', { name: /Deep dive/i });
+  await expect(async () => {
+    await deepTab.click();
+    await expect(deepTab).toHaveAttribute('aria-selected', 'true', {
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 15_000 });
   await expect(
     page.getByRole('heading', { name: /Why the JVM Exists/i })
   ).toBeVisible();
