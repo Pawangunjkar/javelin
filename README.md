@@ -19,6 +19,7 @@ Javelin is a full-stack **Next.js + TypeScript + Postgres** application for Java
   - Covers Core Java through Spring Boot, Concurrency, JVM internals, JPA/Hibernate, Security, Microservices, Design Patterns, Databases, and Testing.
   - Highlights questions frequently asked in real interviews with a `🔥` badge and tracks difficulty (`Junior`, `Mid`, `Senior`) and frequency (`High`, `Medium`, `Low`).
 - **Study, Practice & Review Modes**
+  - **Learn (`/learn`):** 140 lessons in simple English with step-by-step animations: DSA, System Design, SQL, APIs, Microservices, Networks and Linux.
   - **60-Second Recall Deck (`/revise`):** Browser-persisted Leitner-box spaced-repetition flashcards.
   - **Search (`/search`):** Filter and search across questions, topics, levels, and tags.
   - **Ask Javelin (`/ask`) & Mock Interview (`/mock`):** Optional runtime AI Q&A and rubric-based mock interview feedback (feature-flagged via `FEATURE_ASK` and `FEATURE_MOCK` with a daily spend cap `RUNTIME_MAX_USD_PER_DAY`).
@@ -143,6 +144,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - `/` — Atlas home with topic overview and real-interview highlights
 - `/topics` & `/topics/[slug]` — Browse all 16 topics and question lists
 - `/q/[id]/[slug]` — Interactive question workspace (60-second answer, Deep Dive, JDiagram player, code, pitfalls)
+- `/learn`, `/learn/[topic]`, `/learn/[topic]/[lesson]` — Animated lessons (text in `content/learn`, animations in `lib/learn/anims`)
 - `/revise` — 60-Second Recall Deck (Leitner-box spaced repetition)
 - `/search` — Full-text and metadata search
 - `/ask` — AI question lookup & drafting (when `FEATURE_ASK=true`)

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Flame, Layers, Search, Terminal } from 'lucide-react';
+import { Flame, GraduationCap, Layers, Search, Terminal } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
 
 export function Navbar() {
@@ -15,19 +15,26 @@ export function Navbar() {
               <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight text-[var(--fg)] leading-none">
                 Javelin
               </span>
-              <span className="hidden text-[11px] font-medium text-[var(--fg-muted)] sm:block">
+              <span className="hidden text-[11px] font-medium text-[var(--fg-muted)] sm:block md:hidden xl:block">
                 Visual Java Interview Atlas
               </span>
             </div>
           </Link>
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Primary" className="hidden items-center whitespace-nowrap md:flex xl:gap-1">
             <Link
               href="/#topics"
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               <Layers className="h-3.5 w-3.5" />
               Topics
+            </Link>
+            <Link
+              href="/learn"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+            >
+              <GraduationCap className="h-4 w-4 text-[var(--cyan)]" />
+              Learn
             </Link>
             <Link
               href="/#real-interviews"
@@ -64,12 +71,20 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          {/* The menu above is hidden on phones, so Learn gets its own button there. */}
+          <Link
+            href="/learn"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm font-medium text-[var(--fg)] md:hidden"
+          >
+            <GraduationCap className="h-4 w-4 text-[var(--cyan)]" />
+            Learn
+          </Link>
           <Link
             href="/search"
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--fg-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
           >
             <Search className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Search bank…</span>
+            <span className="hidden whitespace-nowrap sm:inline md:hidden xl:inline">Search bank…</span>
             <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] sm:inline">
               /
             </kbd>

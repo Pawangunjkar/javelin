@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { getAllQuestionParams, getTopicsWithCounts } from '@/lib/db/queries';
+import { getLessons } from '@/lib/learn/lessons';
+import { LEARN_TOPICS } from '@/lib/learn/topics';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
@@ -26,5 +28,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.9,
   }));
 
-  return [...staticRoutes, ...topicRoutes, ...questionRoutes];
+  const learnRoutes: MetadataRoute.Sitemap = [
+    '/learn',
+    ...LEARN_TOPICS.flatMap((t) => [
+      `/learn/${t.slug}`,
+      ...getLessons(t.slug).map((l) => `/learn/${t.slug}/${l.slug}`),
+    ]),
+  ].map((path) => ({ url: `${baseUrl}${path}`, changeFrequency: 'monthly', priority: 0.8 }));
+
+  return [...staticRoutes, ...topicRoutes, ...questionRoutes, ...learnRoutes];
 }
