@@ -112,18 +112,22 @@ export function speechChunks(text: string): string[] {
 /* Voice                                                               */
 /* ------------------------------------------------------------------ */
 
-type VoiceInfo = Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'default' | 'localService'>;
+type VoiceInfo = Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'default' | 'localService' | 'voiceURI'>;
 
 /** Soft voices, the same choice as in the owner's portfolio chat. */
 const SOFT = /neerja|prabhat|aria|jenny|ava|emma|sonia|libby|samantha|female/i;
 /** Old, metallic voices: only if there is nothing else. */
 const ROBOTIC = /desktop|espeak|david|mark|ravi|heera/i;
+/** Joke and robot voices that come with a Mac or iPhone. */
+const NOVELTY =
+  /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+const NATURAL = /natural|neural/i;
 
-/** The most natural English voice on this device. */
-export function pickVoice<T extends VoiceInfo>(voices: T[], online = true): T | undefined {
+/** All English voices on this device, the most natural first. */
+function rankVoices<T extends VoiceInfo>(voices: T[], online: boolean): T[] {
   const score = (v: T) => {
     let n = /^en[-_]in/i.test(v.lang) ? 45 : 25;
-    if (/natural|neural/i.test(v.name)) n += 140;
+    if (NATURAL.test(v.name)) n += 140;
     else if (/google/i.test(v.name) && !v.localService) n += 110;
     else if (/enhanced|premium|siri/i.test(v.name)) n += 95;
     else if (!v.localService) n += 65;
@@ -133,7 +137,56 @@ export function pickVoice<T extends VoiceInfo>(voices: T[], online = true): T | 
     if (!online && !v.localService) n -= 500;
     return n;
   };
-  return voices.filter((v) => /^en\b/i.test(v.lang.replace('_', '-'))).sort((a, b) => score(b) - score(a))[0];
+  return voices.filter((v) => /^en\b/i.test(v.lang.replace('_', '-'))).sort((a, b) => score(b) - score(a));
+}
+
+/** The voice the user chose, or else the most natural one. */
+export function pickVoice<T extends VoiceInfo>(voices: T[], online = true, wanted = ''): T | undefined {
+  const ranked = rankVoices(voices, online);
+  // Without internet an online voice stays silent, so another one speaks.
+  return ranked.find((v) => v.voiceURI === wanted && (online || v.localService)) ?? ranked[0];
+}
+
+export interface VoiceGroup {
+  country: string;
+  voices: Array<{ id: string; label: string }>;
+}
+
+function countryOf(lang: string): string {
+  const code = /[-_]([a-z]{2})\b/i.exec(lang)?.[1];
+  if (!code) return 'English';
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? 'English';
+  } catch {
+    return 'English';
+  }
+}
+
+/** "Microsoft Neerja Online (Natural) - English (India)" becomes "Neerja", "Google UK English Male" becomes "Google UK Male". */
+export function voiceLabel(name: string): string {
+  return name
+    .replace(/^Microsoft\s+|\s+-\s+English.*$|\s+Online\b|\s*\(Natural\)/g, '')
+    .replace(/^(Google .+?) English\b/, '$1')
+    .trim();
+}
+
+/** The voices to choose from, by country. Metallic ones only if there is nothing else. */
+export function voiceGroups(voices: VoiceInfo[]): VoiceGroup[] {
+  const ranked = rankVoices(voices, true);
+  const good = ranked.filter((v) => NATURAL.test(v.name) || !(ROBOTIC.test(v.name) || NOVELTY.test(v.name)));
+  const groups: VoiceGroup[] = [];
+  const ids = new Set<string>();
+  for (const v of good.length ? good : ranked) {
+    if (ids.has(v.voiceURI)) continue;
+    ids.add(v.voiceURI);
+    const country = countryOf(v.lang);
+    let group = groups.find((g) => g.country === country);
+    if (!group) groups.push((group = { country, voices: [] }));
+    const label = voiceLabel(v.name);
+    const same = group.voices.filter((o) => o.label === label || o.label.startsWith(`${label} (`)).length;
+    group.voices.push({ id: v.voiceURI, label: same ? `${label} (${same + 1})` : label });
+  }
+  return groups;
 }
 
 export function canSpeak(): boolean {
@@ -151,6 +204,8 @@ interface SpeakOptions {
   chunks: string[];
   from: number;
   rate: number;
+  /** voiceURI of the chosen voice; empty for the best one. */
+  voiceId?: string;
   /** A piece starts; used to go on from here after a pause. */
   onChunk: (index: number) => void;
   /** Part 0–1 of the whole text that was spoken so far. */
@@ -169,7 +224,7 @@ interface Talk {
 let current: Talk | null = null;
 
 /** Starts to speak and returns a function that stops it. */
-export function speak({ chunks, from, rate, onChunk, onSpoken, onDone, onStolen }: SpeakOptions): () => void {
+export function speak({ chunks, from, rate, voiceId, onChunk, onSpoken, onDone, onStolen }: SpeakOptions): () => void {
   const synth = window.speechSynthesis;
   if (current) {
     const other = current;
@@ -177,7 +232,7 @@ export function speak({ chunks, from, rate, onChunk, onSpoken, onDone, onStolen 
     other.onStolen();
   }
 
-  const voice = pickVoice(synth.getVoices(), navigator.onLine);
+  const voice = pickVoice(synth.getVoices(), navigator.onLine, voiceId);
   const letters = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   let over = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

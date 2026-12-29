@@ -28,6 +28,10 @@ const StoryView = dynamic(() => import('./story-view'), {
   loading: () => <div className="aspect-[5/3] bg-[#1B1546]" />,
 });
 
+/** Said when a voice is chosen while nothing is playing. */
+const SAMPLE = 'Hello, this is how I sound.';
+const nothing = () => {};
+
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 function useReducedMotion() {
@@ -93,7 +97,7 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
   const reducer = useMemo(() => makeReducer(anim, still), [anim, still]);
   const states = useMemo(() => foldStates(anim), [anim]);
   const [state, dispatch] = useReducer(reducer, startState);
-  const { available, voice, toggle: toggleVoice } = useVoice();
+  const { available, voice, toggle: toggleVoice, best, groups, choice, choose } = useVoice();
   const spokenTo = useRef({ run: -1, chunk: 0 });
 
   const step = anim.steps[state.step];
@@ -124,15 +128,23 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
       chunks: speechChunks(step.say),
       from: spokenTo.current.chunk,
       rate,
+      voiceId: choice,
       onChunk: (chunk) => (spokenTo.current = { run, chunk }),
       onSpoken: (part) => dispatch({ type: 'spoken', run, part }),
       onDone: (ok) => dispatch({ type: 'heard', run, ok }),
       onStolen: () => dispatch({ type: 'stop' }),
     });
-  }, [voice, talk, heard, run, rate, step.say]);
+  }, [voice, talk, heard, run, rate, choice, step.say]);
 
   // Leaving the lesson stops it; coming back must not start talking again.
   useEffect(() => () => dispatch({ type: 'stop' }), []);
+
+  const changeVoice = (id: string) => {
+    choose(id);
+    // While it talks, the sentence starts again in the new voice.
+    if (talk && heard === 'no') return;
+    speak({ chunks: [SAMPLE], from: 0, rate: 1, voiceId: id, onChunk: nothing, onSpoken: nothing, onDone: nothing, onStolen: nothing });
+  };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') dispatch({ type: 'go', step: state.step + 1 });
@@ -236,6 +248,29 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
             {state.auto ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             {state.auto ? 'Pause' : 'Play'}
           </button>
+          {available && (
+            <select
+              aria-label="Choose the voice"
+              title="Choose the voice"
+              value={choice}
+              disabled={!voice}
+              onChange={(e) => changeVoice(e.target.value)}
+              // The arrow keys belong to this list, not to the steps.
+              onKeyDown={(e) => e.stopPropagation()}
+              className="order-last h-10 w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-sm text-[var(--fg)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-35 sm:order-none sm:ml-auto sm:w-52"
+            >
+              <option value="">{best ? `Best: ${best}` : 'Best voice'}</option>
+              {groups.map((group) => (
+                <optgroup key={group.country} label={group.country}>
+                  {group.voices.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          )}
           <div className="flex items-center gap-1 sm:gap-1.5">
             {available && (
               <button

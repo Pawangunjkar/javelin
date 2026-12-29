@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANIMS } from './anims';
 import { SENIOR } from './senior';
-import { pickVoice, speak, speakable, speechChunks } from './speak';
+import { pickVoice, speak, speakable, speechChunks, voiceGroups, voiceLabel } from './speak';
 
 const captions = [...Object.values(ANIMS), ...Object.values(SENIOR)].flatMap((topic) =>
   Object.values(topic).flatMap((anims) => anims.flatMap((anim) => anim.steps.map((s) => s.say)))
@@ -37,7 +37,7 @@ describe('speakable', () => {
 });
 
 describe('pickVoice', () => {
-  const v = (name: string, lang: string, localService = true) => ({ name, lang, localService, default: false });
+  const v = (name: string, lang: string, localService = true) => ({ name, lang, localService, default: false, voiceURI: name });
 
   it('takes a soft natural voice first, and a local one when offline', () => {
     const edge = [
@@ -60,6 +60,37 @@ describe('pickVoice', () => {
       v('Google UK English Female', 'en-GB', false),
     ];
     expect(pickVoice(chrome)?.name).toBe('Google UK English Female');
+  });
+
+  it('takes the chosen voice, but not an online one without internet', () => {
+    const voices = [v('Neerja Online (Natural)', 'en-IN', false), v('Ryan Online (Natural)', 'en-GB', false), v('Zira', 'en-US')];
+    expect(pickVoice(voices, true, 'Ryan Online (Natural)')?.name).toBe('Ryan Online (Natural)');
+    expect(pickVoice(voices, false, 'Ryan Online (Natural)')?.name).toBe('Zira');
+    expect(pickVoice(voices, true, 'gone')?.name).toBe('Neerja Online (Natural)');
+  });
+
+  it('lists good voices by country with short names', () => {
+    const voices = [
+      v('Microsoft David - English (United States)', 'en-US'),
+      v('Microsoft Ava Online (Natural) - English (United States)', 'en-US', false),
+      v('Microsoft Prabhat Online (Natural) - English (India)', 'en-IN', false),
+      v('Microsoft Neerja Online (Natural) - English (India)', 'en-IN', false),
+      v('Microsoft Swara Online (Natural) - Hindi (India)', 'hi-IN', false),
+      v('Zarvox', 'en-US'),
+    ];
+    expect(voiceGroups(voices).map((g) => [g.country, g.voices.map((o) => o.label)])).toEqual([
+      ['India', ['Prabhat', 'Neerja']],
+      ['United States', ['Ava']],
+    ]);
+    expect(voiceLabel('Google UK English Male')).toBe('Google UK Male');
+    expect(voiceLabel('Google US English')).toBe('Google US');
+    // Metallic voices are better than an empty list.
+    expect(voiceGroups([voices[0]])[0].voices[0].label).toBe('David');
+  });
+
+  it('gives voices with the same name a number', () => {
+    const twins = ['a', 'b'].map((id) => ({ ...v('English India', 'en_IN'), voiceURI: id }));
+    expect(voiceGroups(twins)[0].voices.map((o) => o.label)).toEqual(['English India', 'English India (2)']);
   });
 });
 
