@@ -6,7 +6,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 lg:gap-6">
           <Link href="/" className="group flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] transition-transform group-hover:scale-105">
               <Terminal className="h-4 w-4" />
@@ -24,46 +24,46 @@ export function Navbar() {
           <nav aria-label="Primary" className="hidden items-center whitespace-nowrap md:flex xl:gap-1">
             <Link
               href="/#topics"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               <Layers className="h-3.5 w-3.5" />
               Topics
             </Link>
             <Link
               href="/learn"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               <GraduationCap className="h-4 w-4 text-[var(--cyan)]" />
               Learn
             </Link>
             <Link
               href="/#real-interviews"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               <Flame className="h-3.5 w-3.5 text-amber-500" />
               Real Interviews
             </Link>
             <Link
               href="/revise"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               Revise
             </Link>
             <Link
               href="/ask"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               Ask
             </Link>
             <Link
               href="/mock"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               Mock
             </Link>
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--fg-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--fg-muted)] lg:px-3 transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--fg)]"
             >
               Admin
             </Link>
@@ -85,7 +85,7 @@ export function Navbar() {
           >
             <Search className="h-3.5 w-3.5" />
             <span className="hidden whitespace-nowrap sm:inline md:hidden xl:inline">Search bank…</span>
-            <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] sm:inline">
+            <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] sm:inline md:hidden lg:inline">
               /
             </kbd>
           </Link>
