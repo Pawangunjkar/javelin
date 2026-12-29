@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ChevronRight, Lightbulb, MessageCircleQuestion } from 'lucide-react';
@@ -47,13 +48,22 @@ async function Animation({ anim }: { anim: Anim }) {
   return <AnimPlayer anim={anim} codeLines={codeLines} />;
 }
 
-export function LessonBody({ lesson, anims }: { lesson: Lesson; anims: Anim[] }) {
+export function LessonBody({ lesson, anims, story }: { lesson: Lesson; anims: Anim[]; story?: Anim }) {
   return (
     <div className="space-y-6">
       {lesson.blocks.map((block, i) => {
         switch (block.type) {
           case 'md':
-            return <Markdown key={i} text={block.text} />;
+            // First the story from everyday life, then the same thing as a technical picture.
+            return story && block.text.startsWith('## Think of it like this') ? (
+              <Fragment key={i}>
+                <Markdown text={block.text} />
+                <AnimPlayer anim={story} />
+                <Markdown text="## The technical picture" />
+              </Fragment>
+            ) : (
+              <Markdown key={i} text={block.text} />
+            );
           case 'code':
             return <Code key={i} lang={block.lang} title={block.title} code={block.code} />;
           case 'anim':

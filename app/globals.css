@@ -222,3 +222,24 @@ body {
 .learn-table tr:last-child td {
   border-bottom: 0;
 }
+/* Phones: smaller cells, so that all columns are in view where possible. */
+@media (max-width: 639px) {
+  .learn-table table {
+    font-size: 0.8rem;
+  }
+  .learn-table th,
+  .learn-table td {
+    padding: 0.45rem 0.5rem;
+    min-width: 4.4rem;
+  }
+  .learn-table code {
+    font-size: 0.72rem;
+    padding: 0.05em 0.2em;
+  }
+}
+/* Show != and == exactly as they are typed, not as joined signs. */
+code,
+pre,
+.font-code {
+  font-variant-ligatures: none;
+}

@@ -3,10 +3,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ArrowLeft, ArrowRight, ChevronLeft } from 'lucide-react';
+import { BasicsBox } from '@/components/learn/basics-box';
 import { LessonBody } from '@/components/learn/lesson-body';
 import { LearnedButton, LessonNav } from '@/components/learn/progress';
 import { ANIMS } from '@/lib/learn/anims';
-import { getLessons } from '@/lib/learn/lessons';
+import { getLessons, getSeniorLessons } from '@/lib/learn/lessons';
+import { SENIOR } from '@/lib/learn/senior';
+import { storyAnim } from '@/lib/learn/stories';
 import { getLearnTopic, LEARN_TOPICS } from '@/lib/learn/topics';
 
 type Params = Promise<{ topic: string; lesson: string }>;
@@ -21,7 +24,8 @@ async function find(params: Params) {
   if (!topic) return null;
   const lessons = getLessons(topic.slug);
   const index = lessons.findIndex((l) => l.slug === lessonSlug);
-  return index < 0 ? null : { topic, lessons, index, lesson: lessons[index] };
+  const senior = getSeniorLessons(topic.slug).find((l) => l.slug === lessonSlug);
+  return index < 0 || !senior ? null : { topic, lessons, index, lesson: lessons[index], senior };
 }
 
 export async function generateMetadata({ params }: PageProps<'/learn/[topic]/[lesson]'>): Promise<Metadata> {
@@ -33,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<'/learn/[topic]/[le
 async function LessonContent({ params }: { params: Params }) {
   const found = await find(params);
   if (!found) notFound();
-  const { topic, lessons, index, lesson } = found;
+  const { topic, lessons, index, lesson, senior } = found;
   const previous = lessons[index - 1];
   const next = lessons[index + 1];
   const nav = lessons.map(({ slug, title }) => ({ slug, title }));
@@ -73,10 +77,19 @@ async function LessonContent({ params }: { params: Params }) {
           <h1 className="mt-1 font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-[var(--fg)] sm:text-4xl">
             {lesson.title}
           </h1>
-          <p className="mt-3 text-lg leading-relaxed text-[var(--fg-muted)]">{lesson.idea}</p>
+          <p className="mt-3 text-lg leading-relaxed text-[var(--fg-muted)]">{senior.idea}</p>
         </header>
 
-        <LessonBody lesson={lesson} anims={ANIMS[topic.slug]?.[lesson.slug] ?? []} />
+        <BasicsBox>
+          <p className="mb-6 text-lg leading-relaxed text-[var(--fg-muted)]">{lesson.idea}</p>
+          <LessonBody
+            lesson={lesson}
+            anims={ANIMS[topic.slug]?.[lesson.slug] ?? []}
+            story={storyAnim(topic.slug, lesson.slug, lesson.title)}
+          />
+        </BasicsBox>
+
+        <LessonBody lesson={senior} anims={SENIOR[topic.slug]?.[lesson.slug] ?? []} />
 
         <footer className="mt-10 space-y-5 border-t border-[var(--border)] pt-6">
           <LearnedButton id={`${topic.slug}/${lesson.slug}`} />

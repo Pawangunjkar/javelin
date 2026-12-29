@@ -138,7 +138,97 @@ function Label({
   );
 }
 
-function Shape({ item }: { item: Item }) {
+const SKIN = '#e8b48a';
+
+/** Small coloured pictures, 32 units wide, middle at 0/0. The others are drawn from the icon set. */
+function Picture({ icon, tone, time, down }: { icon: IconName; tone?: Tone; time: number; down?: boolean }) {
+  const line = stroke(tone);
+  const soft = { fill: line, fillOpacity: 0.28, stroke: line, strokeWidth: 1.5 };
+  switch (icon) {
+    case 'server':
+      return (
+        <>
+          {[0, 1, 2].map((i) => (
+            <g key={i} transform={`translate(0 ${-10 + i * 10})`}>
+              <rect x={-16} y={-4.3} width={32} height={8.6} rx={2.2} {...soft} />
+              {[0, 1].map((k) => (
+                <circle
+                  key={k}
+                  cx={-11.5 + k * 5}
+                  r={1.6}
+                  fill={down ? stroke('red') : Math.sin(time / 130 + i * 2.2 + k * 3.7) > -0.3 ? '#4ade80' : '#14532d'}
+                />
+              ))}
+              <path d="M 1 0 H 12" stroke={line} strokeWidth={1.6} strokeLinecap="round" />
+            </g>
+          ))}
+        </>
+      );
+    case 'db':
+      return (
+        <>
+          <path d="M -13 -10 V 10 A 13 4.6 0 0 0 13 10 V -10 Z" {...soft} />
+          <path d="M -13 -3.4 A 13 4.6 0 0 0 13 -3.4 M -13 3.4 A 13 4.6 0 0 0 13 3.4" fill="none" stroke={line} strokeWidth={1.5} />
+          <ellipse cy={-10} rx={13} ry={4.6} fill={line} stroke={line} strokeWidth={1.5} />
+        </>
+      );
+    case 'user':
+    case 'users':
+      return (
+        <>
+          {(icon === 'users' ? [-10, 10, 0] : [0]).map((x, i) => (
+            <g key={x} transform={`translate(${x} ${icon === 'users' && i < 2 ? -2 : 0})`}>
+              <path d="M -10 15 A 10 11 0 0 1 10 15 Z" fill={['#4fa9ff', '#5bd67a', '#ff8a3d'][icon === 'users' ? i : 0]} />
+              <circle cy={-5} r={8} fill={SKIN} />
+              <path d="M -8.4 -5 A 8.4 8.4 0 0 1 8.4 -5 Q 4 -9 -1 -8.6 Q -6 -8.4 -8.4 -5 Z" fill="#3a241a" />
+              <circle cx={-2.9} cy={-4} r={1.1} fill="#1f2937" />
+              <circle cx={2.9} cy={-4} r={1.1} fill="#1f2937" />
+              <path d="M -2.6 -0.9 Q 0 1.2 2.6 -0.9" fill="none" stroke="#7a2030" strokeWidth={1.1} strokeLinecap="round" />
+            </g>
+          ))}
+        </>
+      );
+    case 'laptop':
+      return (
+        <>
+          <rect x={-13} y={-13} width={26} height={19} rx={2.5} {...soft} />
+          <path d="M -8.5 -8 H 1 M -8.5 -3.8 H 6 M -8.5 0.4 H -1" stroke={line} strokeWidth={1.7} strokeLinecap="round" />
+          <path d="M -18 9 H 18 L 15 13 H -15 Z" fill={line} />
+        </>
+      );
+    case 'phone':
+      return (
+        <>
+          <rect x={-9} y={-16} width={18} height={32} rx={3.6} {...soft} />
+          <rect x={-6} y={-11.5} width={12} height={6} rx={1.4} fill={line} />
+          <path d="M -5.5 -1.5 H 5.5 M -5.5 2.6 H 2" stroke={line} strokeWidth={1.6} strokeLinecap="round" />
+          <circle cy={11.4} r={1.7} fill={line} />
+        </>
+      );
+    case 'cloud':
+      return <path d="M -11 11 A 7 7 0 0 1 -12 -2.6 A 9.4 9.4 0 0 1 5.6 -7.4 A 8 8 0 0 1 12 11 Z" {...soft} />;
+    case 'router':
+      return (
+        <>
+          <path d="M -8 0 L -11 -13 M 8 0 L 11 -13" stroke={line} strokeWidth={2} strokeLinecap="round" />
+          <rect x={-16} y={0} width={32} height={12} rx={3} {...soft} />
+          {[-9, -3, 3].map((x, i) => (
+            <circle key={x} cx={x} cy={6} r={1.7} fill={Math.sin(time / 120 + i * 2.4) > -0.2 ? '#4ade80' : '#14532d'} />
+          ))}
+        </>
+      );
+    default: {
+      const Icon = ICONS[icon];
+      return (
+        <g transform={icon === 'gear' ? `rotate(${time / 14})` : undefined}>
+          <Icon x={-15} y={-15} width={30} height={30} color={line} fill={line} fillOpacity={0.26} strokeWidth={1.7} />
+        </g>
+      );
+    }
+  }
+}
+
+function Shape({ item, time }: { item: Item; time: number }) {
   const { w, h, t = '', s, tone } = item;
   const left = -w / 2;
   const top = -h / 2;
@@ -174,28 +264,34 @@ function Shape({ item }: { item: Item }) {
       );
 
     case 'node': {
-      const Icon = item.icon ? ICONS[item.icon] : null;
       const hasSub = Boolean(s);
-      const labelY = Icon ? (hasSub ? 3 : 11) : hasSub ? -7 : 0;
+      // Picture on top, then the name, then the small text; bigger boxes get bigger pictures.
+      const grow = Math.max(1, h / 64);
+      const size = (hasSub ? 0.8 : 1) * grow;
+      const labelY = item.icon ? (hasSub ? 7 * grow : 21 * grow) : hasSub ? -7 : 0;
+      const pictureY = item.icon ? (hasSub ? -15.5 : -9) * grow : 0;
       return (
         <>
-          <rect x={left} y={top} width={w} height={h} rx={10} fill="var(--bg-elevated)" />
+          <rect x={left} y={top + 4} width={w} height={h} rx={11} fill={stroke(tone)} opacity={0.5} />
+          <rect x={left} y={top} width={w} height={h} rx={11} fill="var(--bg-elevated)" />
           <rect
             x={left}
             y={top}
             width={w}
             height={h}
-            rx={10}
+            rx={11}
             fill={fill(tone)}
             stroke={stroke(tone)}
             strokeWidth={1.6}
           />
-          {Icon && (
-            <Icon x={-8} y={labelY - 28} width={16} height={16} color={stroke(tone)} strokeWidth={2} />
+          {item.icon && (
+            <g transform={`translate(0 ${pictureY}) scale(${size})`}>
+              <Picture icon={item.icon} tone={tone} time={time} down={item.down} />
+            </g>
           )}
           <Label x={0} y={labelY} text={t} size={fitFont(t, w - 10, 13)} color={ink(tone)} bold />
           {hasSub && (
-            <Label x={0} y={labelY + 15} text={s!} size={fitFont(s!, w - 8, 10.5)} color={ink(tone)} />
+            <Label x={0} y={labelY + 14} text={s!} size={fitFont(s!, w - 8, 10.5)} color={ink(tone)} />
           )}
           {item.load !== undefined && (
             <>
@@ -327,11 +423,17 @@ function Shape({ item }: { item: Item }) {
 export function StageView({ frame, height, title }: { frame: StageFrame; height: number; title: string }) {
   return (
     <svg viewBox={`0 0 ${STAGE_W} ${height}`} className="block h-auto w-full" role="img" aria-label={title}>
+      <defs>
+        <pattern id="learn-dots" width={21} height={21} patternUnits="userSpaceOnUse">
+          <circle cx={10.5} cy={10.5} r={0.8} fill="var(--border-strong)" opacity={0.6} />
+        </pattern>
+      </defs>
+      <rect width={STAGE_W} height={height} rx={12} fill="url(#learn-dots)" />
       {frame.items
         .filter((i) => i.k === 'zone')
         .map((item) => (
           <g key={item.id} transform={`translate(${item.x} ${item.y})`} opacity={item.o ?? 1}>
-            <Shape item={item} />
+            <Shape item={item} time={frame.time} />
           </g>
         ))}
 
@@ -372,8 +474,12 @@ export function StageView({ frame, height, title }: { frame: StageFrame; height:
       {frame.items
         .filter((i) => i.k !== 'zone')
         .map((item) => (
-          <g key={item.id} transform={`translate(${item.x} ${item.y})`} opacity={item.o ?? 1}>
-            <Shape item={item} />
+          <g
+            key={item.id}
+            transform={`translate(${item.x + (item.dx ?? 0)} ${item.y}) scale(${item.z ?? 1})`}
+            opacity={item.o ?? 1}
+          >
+            <Shape item={item} time={frame.time} />
           </g>
         ))}
 
@@ -382,6 +488,16 @@ export function StageView({ frame, height, title }: { frame: StageFrame; height:
         const x = Math.max(width / 2 + 2, Math.min(STAGE_W - width / 2 - 2, packet.x));
         return (
           <g key={packet.key} transform={`translate(${packet.t ? x : packet.x} ${packet.y})`} opacity={packet.o}>
+            {[1, 2, 3].map((i) => (
+              <circle
+                key={i}
+                cx={-packet.dx * (packet.t ? 16 + i * 9 : i * 8)}
+                cy={-packet.dy * (packet.t ? 6 + i * 9 : i * 8)}
+                r={(packet.t ? 6 : 5) - i * 1.1}
+                fill={stroke(packet.tone)}
+                opacity={0.5 - i * 0.12}
+              />
+            ))}
             {packet.t ? (
               <>
                 <rect x={-width / 2} y={-10} width={width} height={20} rx={10} fill={stroke(packet.tone)} />

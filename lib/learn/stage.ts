@@ -83,6 +83,9 @@ export interface Item {
   down?: boolean;
   /** Text size for `text` items. */
   fs?: number;
+  /** Drawing only: size while it pops up or is hit, and sideways shake. */
+  z?: number;
+  dx?: number;
   /** Which way a pointer tag points. */
   dir?: 'up' | 'down';
   /** Table row: cell texts and column widths. */
@@ -128,10 +131,14 @@ export interface Step {
   v?: Array<[string, string]>;
   cmd?: string;
   out?: string;
+  /** Story: places (0–1 of the text) where something happens in the picture. */
+  marks?: number[];
 }
 
 export interface Anim {
-  kind: 'stage' | 'term';
+  kind: 'stage' | 'term' | 'story';
+  /** Story: topic and lesson, to find its drawings. */
+  story?: [topic: string, lesson: string];
   title: string;
   h: number;
   items: Item[];
@@ -511,15 +518,31 @@ export function beatMs(beat: Beat): number {
   return PATCH_MS;
 }
 
+/** Where each beat starts, in ms of movement. */
+export function beatStarts(step: Step): number[] {
+  let sum = 0;
+  return step.beats.map((beat) => (sum += beatMs(beat)) - beatMs(beat));
+}
+
+/** A little time after the last movement, so the last hit can swing out. */
+export const TAIL_MS = 360;
+
 /** How long the movement of a step takes, without reading time. */
 export function motionMs(step: Step): number {
   if (step.cmd !== undefined) return step.cmd.length * TYPE_MS + 500;
   return step.beats.reduce((sum, beat) => sum + beatMs(beat), 0);
 }
 
+const outMs = (step: Step) => (step.out ? step.out.split('\n').length * 260 : 0);
+
+/** Shortest time for a step that is read aloud; the voice may need longer. */
+export function spokenStepMs(step: Step): number {
+  return motionMs(step) + 400 + outMs(step);
+}
+
 /** Movement plus enough time to read the caption. */
 export function stepMs(step: Step): number {
-  const out = step.out ? step.out.split('\n').length * 260 : 0;
+  const out = outMs(step);
   return Math.max(motionMs(step) + 1100 + out, 1300 + step.say.length * 50);
 }
 
@@ -554,6 +577,8 @@ export function foldStates(anim: Anim): StageState[][] {
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Grows a little too far and comes back. */
+const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 export interface MovingPacket {
@@ -563,12 +588,17 @@ export interface MovingPacket {
   t: string;
   tone: Tone;
   o: number;
+  /** Direction of travel, for the light trail. */
+  dx: number;
+  dy: number;
 }
 
 export interface StageFrame {
   items: Item[];
   edges: Array<Edge & { x1: number; y1: number; x2: number; y2: number }>;
   packets: MovingPacket[];
+  /** ms of movement in this step, for small things like blinking lights. */
+  time: number;
 }
 
 /** Point where the line from `from` towards `to` leaves the box of `from`. */
@@ -616,8 +646,24 @@ export function frameAt(anim: Anim, states: StageState[][], stepIndex: number, c
       h: mix(a.h, b.h, t),
       o: mix(a.o ?? 1, b.o ?? 1, t),
       load: b.load === undefined ? undefined : mix(a.load ?? 0, b.load, t),
+      z: (a.o ?? 1) < 0.02 && (b.o ?? 1) > 0.02 ? 0.5 + 0.5 * back(rest / PATCH_MS) : 1,
+      dx: b.down && !a.down ? Math.sin(rest / 22) * 6 * (1 - rest / PATCH_MS) : 0,
     });
   }
+
+  // An item that was just hit by a packet swells for a moment.
+  const starts = beatStarts(step);
+  step.beats.forEach((hit, hi) => {
+    hit.p?.forEach((packet) => {
+      for (let i = 0; i < packet.n; i += 1) {
+        const age = clock - starts[hi] - i * PACKET_GAP_MS - PACKET_MS * 0.96;
+        const item = moved.get(packet.b);
+        if (age > 0 && age < 320 && item && item.k !== 'zone') {
+          moved.set(packet.b, { ...item, z: (item.z ?? 1) * (1 + 0.09 * Math.sin((age / 320) * Math.PI)) });
+        }
+      }
+    });
+  });
 
   const edges = [...from.edges.entries()].flatMap(([id, a]) => {
     const b = to.edges.get(id)!;
@@ -648,9 +694,11 @@ export function frameAt(anim: Anim, states: StageState[][], stepIndex: number, c
         t: packet.n > 1 ? '' : packet.t,
         tone: packet.tone,
         o: Math.min(1, raw * 8, (1 - raw) * 8 + 0.15),
+        dx: (x2 - x1) / (Math.hypot(x2 - x1, y2 - y1) || 1),
+        dy: (y2 - y1) / (Math.hypot(x2 - x1, y2 - y1) || 1),
       });
     }
   });
 
-  return { items: [...moved.values()].filter((i) => (i.o ?? 1) > 0.02), edges, packets };
+  return { items: [...moved.values()].filter((i) => (i.o ?? 1) > 0.02), edges, packets, time: clock };
 }

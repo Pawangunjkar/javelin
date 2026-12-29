@@ -1,64 +1,32 @@
 'use client';
 
-import { useEffect, useMemo, useReducer, useSyncExternalStore } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useReducer, useRef, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import {
   foldStates,
   frameAt,
   motionMs,
-  stepMs,
   typedChars,
   type Anim,
   type Step,
 } from '@/lib/learn/stage';
+import {
+  makeReducer,
+  isMoving,
+  startState,
+  VOICE_RATE,
+} from '@/lib/learn/player';
+import { speak, speechChunks } from '@/lib/learn/speak';
+import { useVoice } from '@/lib/learn/use-voice';
 import { cn } from '@/lib/utils';
 import { StageView } from './stage-view';
 
-const SPEEDS = [0.5, 1, 1.5, 2];
-
-interface PlayerState {
-  step: number;
-  clock: number;
-  auto: boolean;
-  speed: number;
-}
-
-type Action =
-  | { type: 'tick'; dt: number }
-  | { type: 'go'; step: number; auto?: boolean }
-  | { type: 'toggle' }
-  | { type: 'speed' };
-
-function makeReducer(steps: Step[], still: boolean) {
-  const motion = steps.map(motionMs);
-  const total = steps.map(stepMs);
-  const startClock = (step: number) => (still ? motion[step] : 0);
-
-  return (state: PlayerState, action: Action): PlayerState => {
-    switch (action.type) {
-      case 'tick': {
-        const clock = state.clock + action.dt * state.speed;
-        if (!state.auto) return { ...state, clock: Math.min(clock, motion[state.step]) };
-        if (clock < total[state.step]) return { ...state, clock };
-        if (state.step === steps.length - 1) {
-          return { ...state, clock: motion[state.step], auto: false };
-        }
-        return { ...state, step: state.step + 1, clock: startClock(state.step + 1) };
-      }
-      case 'go': {
-        const step = Math.max(0, Math.min(steps.length - 1, action.step));
-        return { ...state, step, clock: startClock(step), auto: action.auto ?? false };
-      }
-      case 'toggle': {
-        const ended = state.step === steps.length - 1 && state.clock >= motion[state.step];
-        if (!state.auto && ended) return { ...state, step: 0, clock: startClock(0), auto: true };
-        return { ...state, auto: !state.auto };
-      }
-      case 'speed':
-        return { ...state, speed: SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length] };
-    }
-  };
-}
+/** The story drawings load only on pages that show one. */
+const StoryView = dynamic(() => import('./story-view'), {
+  ssr: false,
+  loading: () => <div className="aspect-[5/3] bg-[#1B1546]" />,
+});
 
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -77,7 +45,7 @@ function useReducedMotion() {
 function TermView({ steps, index, clock }: { steps: Step[]; index: number; clock: number }) {
   return (
     <div
-      className="flex h-[300px] flex-col justify-end overflow-hidden rounded-lg bg-[#0b1020] p-4 font-[family-name:var(--font-mono)] text-[12.5px] leading-relaxed text-slate-200"
+      className="font-code flex h-[300px] flex-col justify-end overflow-hidden rounded-lg bg-[#0b1020] p-4 font-[family-name:var(--font-mono)] text-[12.5px] leading-relaxed text-slate-200"
       role="img"
       aria-label="Terminal"
     >
@@ -122,13 +90,15 @@ function CodeLines({ lines, active }: { lines: string[]; active: number[] }) {
 
 export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string[] }) {
   const still = useReducedMotion();
-  const reducer = useMemo(() => makeReducer(anim.steps, still), [anim, still]);
+  const reducer = useMemo(() => makeReducer(anim, still), [anim, still]);
   const states = useMemo(() => foldStates(anim), [anim]);
-  const [state, dispatch] = useReducer(reducer, { step: 0, clock: 0, auto: false, speed: 1 });
+  const [state, dispatch] = useReducer(reducer, startState);
+  const { available, voice, toggle: toggleVoice } = useVoice();
+  const spokenTo = useRef({ run: -1, chunk: 0 });
 
   const step = anim.steps[state.step];
   const last = anim.steps.length - 1;
-  const moving = state.auto || state.clock < motionMs(step);
+  const moving = isMoving(anim, state, voice);
   const fresh = state.step === 0 && !state.auto;
 
   useEffect(() => {
@@ -136,13 +106,33 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
     let raf = 0;
     let before = performance.now();
     const tick = (now: number) => {
-      dispatch({ type: 'tick', dt: Math.min(64, now - before) });
+      dispatch({ type: 'tick', dt: Math.min(64, now - before), voice });
       before = now;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [moving]);
+  }, [moving, voice]);
+
+  const { run, talk, heard } = state;
+  const rate = VOICE_RATE[state.speed];
+  useEffect(() => {
+    if (!voice || !talk || heard !== 'no') return;
+    // After a pause, go on with the piece that was interrupted.
+    if (spokenTo.current.run !== run) spokenTo.current = { run, chunk: 0 };
+    return speak({
+      chunks: speechChunks(step.say),
+      from: spokenTo.current.chunk,
+      rate,
+      onChunk: (chunk) => (spokenTo.current = { run, chunk }),
+      onSpoken: (part) => dispatch({ type: 'spoken', run, part }),
+      onDone: (ok) => dispatch({ type: 'heard', run, ok }),
+      onStolen: () => dispatch({ type: 'stop' }),
+    });
+  }, [voice, talk, heard, run, rate, step.say]);
+
+  // Leaving the lesson stops it; coming back must not start talking again.
+  useEffect(() => () => dispatch({ type: 'stop' }), []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') dispatch({ type: 'go', step: state.step + 1 });
@@ -153,7 +143,7 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
   };
 
   const button =
-    'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm font-medium text-[var(--fg)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] disabled:opacity-35';
+    'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-sm font-medium text-[var(--fg)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] disabled:opacity-35 sm:px-3';
 
   return (
     <section
@@ -169,13 +159,15 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
         </span>
       </header>
 
-      <div className={cn('p-3 sm:p-4', codeLines && 'grid gap-3 lg:grid-cols-2 lg:items-center')}>
-        <div className="mx-auto w-full max-w-[540px]">
+      <div className={cn(!anim.story && 'p-3 sm:p-4', codeLines && 'grid gap-3 lg:grid-cols-2 lg:items-center')}>
+        <div className={cn('mx-auto w-full', !anim.story && 'max-w-[600px]')}>
           {anim.kind === 'term' ? (
-            <TermView steps={anim.steps} index={state.step} clock={state.clock} />
+            <TermView steps={anim.steps} index={state.step} clock={state.play} />
+          ) : anim.story ? (
+            <StoryView story={anim.story} title={anim.title} step={state.step} clock={state.clock} hits={state.hits} />
           ) : (
             <StageView
-              frame={frameAt(anim, states, state.step, state.clock)}
+              frame={frameAt(anim, states, state.step, state.play)}
               height={anim.h}
               title={anim.title}
             />
@@ -232,11 +224,11 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             className={cn(
-              'inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)]',
+              'inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold sm:px-4 text-[var(--accent-fg)]',
               fresh && 'shadow-lg shadow-amber-500/30'
             )}
             onClick={() => dispatch({ type: 'toggle' })}
@@ -244,10 +236,22 @@ export function AnimPlayer({ anim, codeLines }: { anim: Anim; codeLines?: string
             {state.auto ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             {state.auto ? 'Pause' : 'Play'}
           </button>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5">
+            {available && (
+              <button
+                type="button"
+                className={button}
+                aria-label="Voice"
+                aria-pressed={voice}
+                title={voice ? 'Voice is on' : 'Voice is off'}
+                onClick={toggleVoice}
+              >
+                {voice ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 opacity-60" />}
+              </button>
+            )}
             <button
               type="button"
-              className={cn(button, 'font-[family-name:var(--font-mono)] text-xs')}
+              className={cn(button, 'px-1.5 font-[family-name:var(--font-mono)] text-xs')}
               aria-label={`Speed ${state.speed}x`}
               onClick={() => dispatch({ type: 'speed' })}
             >

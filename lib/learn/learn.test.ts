@@ -3,7 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ANIMS } from './anims';
 import { problems } from './check';
-import { getLessons } from './lessons';
+import { getLessons, getSeniorLessons } from './lessons';
+import { SENIOR } from './senior';
 import { LEARN_TOPICS } from './topics';
 
 describe.each(LEARN_TOPICS)('Learn: $slug', ({ slug }) => {
@@ -22,8 +23,20 @@ describe.each(LEARN_TOPICS)('Learn: $slug', ({ slug }) => {
     }
   });
 
-  it('every animation is used exactly once', () => {
-    const anims = ANIMS[slug];
+  it('has the senior level for every lesson', () => {
+    const senior = getSeniorLessons(slug);
+    expect(senior.map((l) => l.slug)).toEqual(lessons.map((l) => l.slug));
+    for (const lesson of senior) {
+      const kinds = lesson.blocks.map((b) => b.type);
+      expect(lesson.idea, lesson.slug).not.toBe('');
+      expect(kinds, lesson.slug).toEqual(expect.arrayContaining(['md', 'anim', 'qa', 'remember']));
+    }
+  });
+
+  it.each([
+    ['basic', getLessons(slug), ANIMS[slug]],
+    ['senior', getSeniorLessons(slug), SENIOR[slug]],
+  ])('every %s animation is used exactly once', (_, lessons, anims) => {
     expect(Object.keys(anims).sort()).toEqual(lessons.map((l) => l.slug).sort());
     for (const lesson of lessons) {
       const used = lesson.blocks.flatMap((b) => (b.type === 'anim' ? [b.index] : []));
@@ -31,8 +44,8 @@ describe.each(LEARN_TOPICS)('Learn: $slug', ({ slug }) => {
     }
   });
 
-  it('animations stay on stage, do not overlap and stay readable', () => {
-    const report = Object.entries(ANIMS[slug]).flatMap(([lesson, anims]) =>
+  it.each([ANIMS[slug], SENIOR[slug]])('animations stay on stage, do not overlap and stay readable', (all) => {
+    const report = Object.entries(all).flatMap(([lesson, anims]) =>
       anims.flatMap((anim) => problems(anim).map((p) => `${lesson} · ${anim.title} · ${p}`))
     );
     expect(report).toEqual([]);
